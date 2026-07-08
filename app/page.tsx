@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus, RotateCcw, Users, X } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
 import {
+  GradeScaleSwitch,
   NumberField,
   Panel,
   PrimaryLink,
@@ -89,6 +90,10 @@ export default function InputPage() {
               label="과목명"
               value={input.subject}
               onChange={(value) => updateInput("subject", value)}
+            />
+            <GradeScaleSwitch
+              value={input.gradeScale}
+              onChange={(value) => updateInput("gradeScale", value)}
             />
             <NumberField
               label="수강자 수"

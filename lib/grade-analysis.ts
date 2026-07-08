@@ -6,8 +6,11 @@ export type FriendSample = {
   midtermRank: number;
 };
 
+export type GradeScale = "5" | "9";
+
 export type GradeInput = {
   subject: string;
+  gradeScale: GradeScale;
   courseStudentCount: NumericInput;
   myMidtermScore: NumericInput;
   midtermAverage: NumericInput;
@@ -41,6 +44,7 @@ export type HistogramBin = {
 export type GradeAnalysis = {
   isReady: boolean;
   missingFields: string[];
+  gradeScale: GradeScale;
   sampleScores: number[];
   sampleSize: number;
   sampleMean: number;
@@ -69,6 +73,7 @@ export type GradeAnalysis = {
 
 export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
+  gradeScale: "9",
   courseStudentCount: "",
   myMidtermScore: "",
   midtermAverage: "",
@@ -78,7 +83,7 @@ export const DEFAULT_GRADE_INPUT: GradeInput = {
   myFinalScore: "",
 };
 
-export const GRADE_BOUNDARIES: GradeBoundary[] = [
+export const NINE_GRADE_BOUNDARIES: GradeBoundary[] = [
   { grade: 1, cumulativeTopPercent: 4 },
   { grade: 2, cumulativeTopPercent: 11 },
   { grade: 3, cumulativeTopPercent: 23 },
@@ -89,6 +94,18 @@ export const GRADE_BOUNDARIES: GradeBoundary[] = [
   { grade: 8, cumulativeTopPercent: 96 },
   { grade: 9, cumulativeTopPercent: 100 },
 ];
+
+export const FIVE_GRADE_BOUNDARIES: GradeBoundary[] = [
+  { grade: 1, cumulativeTopPercent: 10 },
+  { grade: 2, cumulativeTopPercent: 34 },
+  { grade: 3, cumulativeTopPercent: 66 },
+  { grade: 4, cumulativeTopPercent: 90 },
+  { grade: 5, cumulativeTopPercent: 100 },
+];
+
+export function getGradeBoundaries(gradeScale: GradeScale) {
+  return gradeScale === "5" ? FIVE_GRADE_BOUNDARIES : NINE_GRADE_BOUNDARIES;
+}
 
 export function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
@@ -339,6 +356,8 @@ function estimateFinalDistributionFromFriends(
 }
 
 export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
+  const gradeScale = input.gradeScale;
+  const gradeBoundaries = getGradeBoundaries(gradeScale);
   const courseStudentCount = Math.max(fallbackNumber(input.courseStudentCount, 1), 1);
   const friendSamples = sanitizeFriendSamples(input.friendSamples, courseStudentCount);
   const sampleScores = sanitizeScores(friendSamples.map((sample) => sample.finalScore));
@@ -440,8 +459,8 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const conservativeCompositeAverage =
     (midtermAverage + clamp(estimatedFinalAverage + confidence95Score, 0, 100)) / 2;
 
-  const gradeRows = GRADE_BOUNDARIES.map((boundary) => {
-    if (boundary.grade === 9) {
+  const gradeRows = gradeBoundaries.map((boundary) => {
+    if (boundary.cumulativeTopPercent === 100) {
       return {
         ...boundary,
         cutoffCompositeScore: 0,
@@ -472,8 +491,8 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   });
 
   const likelyGrade =
-    GRADE_BOUNDARIES.find((boundary) => topPercent <= boundary.cumulativeTopPercent)
-      ?.grade ?? 9;
+    gradeBoundaries.find((boundary) => topPercent <= boundary.cumulativeTopPercent)
+      ?.grade ?? gradeBoundaries[gradeBoundaries.length - 1].grade;
 
   const histogramBins = Array.from({ length: 10 }, (_, index) => {
     const from = index * 10;
@@ -491,6 +510,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   return {
     isReady,
     missingFields,
+    gradeScale,
     sampleScores,
     sampleSize,
     sampleMean: estimatedFinalAverage,

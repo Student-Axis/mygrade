@@ -160,6 +160,7 @@ export default function AnalysisPage() {
 
         <div className="grid grid-cols-2 gap-3">
           <StatTile label="표본 수" value={`${analysis.sampleSize}명`} />
+          <StatTile label="등급제" value={`${analysis.gradeScale}등급제`} tone="slate" />
           <StatTile label="기말 평균 추정" value={`${round(analysis.sampleMean, 1)}점`} />
           <StatTile
             label="난이도 변화"

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { clamp, type NumericInput } from "@/lib/grade-analysis";
+import { clamp, type GradeScale, type NumericInput } from "@/lib/grade-analysis";
 
 export function Panel({
   children,
@@ -156,6 +156,44 @@ export function NumberField({
         className="h-12 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition focus:border-sky-400 focus:bg-white"
       />
     </label>
+  );
+}
+
+export function GradeScaleSwitch({
+  value,
+  onChange,
+}: {
+  value: GradeScale;
+  onChange: (value: GradeScale) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-bold text-slate-700">등급제</span>
+      <div className="grid h-12 grid-cols-2 rounded-md border border-sky-100 bg-sky-50 p-1">
+        {[
+          { value: "5" as const, label: "5등급제" },
+          { value: "9" as const, label: "9등급제" },
+        ].map((option) => {
+          const active = value === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onChange(option.value)}
+              className={[
+                "rounded-md text-sm font-black transition",
+                active
+                  ? "bg-sky-500 text-white shadow-sm"
+                  : "text-slate-500 hover:bg-white hover:text-sky-700",
+              ].join(" ")}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

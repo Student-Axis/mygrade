@@ -70,7 +70,7 @@ export default function TargetsPage() {
           <div className="mt-3 grid grid-cols-3 gap-2">
             <StatTile label="예상 등급" value={`${analysis.likelyGrade}등급`} />
             <StatTile label="예상 등수" value={`${analysis.rank}등`} tone="green" />
-            <StatTile label="상위" value={`${round(analysis.topPercent, 1)}%`} tone="rose" />
+            <StatTile label="등급제" value={`${analysis.gradeScale}등급제`} tone="rose" />
           </div>
         </Panel>
 
@@ -93,7 +93,7 @@ export default function TargetsPage() {
         <Panel>
           <SectionTitle
             title="등급별 필요 기말"
-            caption={`보수 기준 평균 오차 ±${round(analysis.confidence95Score, 1)}점 반영`}
+            caption={`${analysis.gradeScale}등급제 기준 · 보수 평균 오차 ±${round(analysis.confidence95Score, 1)}점 반영`}
           />
           <div className="grid gap-2">
             {analysis.gradeRows.map((row) => (
@@ -126,7 +126,9 @@ export default function TargetsPage() {
                   <div className="rounded-md bg-sky-50 px-3 py-2">
                     <p className="text-xs font-black text-slate-400">합산 커트라인</p>
                     <p className="mt-1 text-base font-black text-slate-950">
-                      {row.grade === 9 ? "-" : `${round(row.cutoffCompositeScore, 1)}점`}
+                      {row.cumulativeTopPercent === 100
+                        ? "-"
+                        : `${round(row.cutoffCompositeScore, 1)}점`}
                     </p>
                   </div>
                   <div className="rounded-md bg-sky-50 px-3 py-2">
