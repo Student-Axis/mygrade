@@ -1,9 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, Link2, Plus, RotateCcw, Users, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Link2,
+  LockKeyhole,
+  Plus,
+  RotateCcw,
+  Users,
+  X,
+} from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
 import {
+  ConfidenceMeter,
   GradeScaleSwitch,
   NumberField,
   Panel,
@@ -13,13 +23,21 @@ import {
   SoftButton,
   StatTile,
   SubjectSelect,
+  getConfidenceTextClass,
 } from "@/components/ui";
 import { clamp, round } from "@/lib/grade-analysis";
 import { buildShareUrl } from "@/lib/grade-share";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 export default function InputPage() {
-  const { input, updateInput, resetInput, analysis, shareImported } = useGradeModel();
+  const {
+    input,
+    updateInput,
+    resetInput,
+    analysis,
+    shareImported,
+    sharedSamplesHidden,
+  } = useGradeModel();
   const [friendDraft, setFriendDraft] = useState({
     midtermScore: "",
     finalScore: "",
@@ -186,8 +204,8 @@ export default function InputPage() {
               addFriendSample();
             }}
           >
-            <div className="grid grid-cols-2 gap-2">
-              <label className="grid gap-2">
+            <div className="grid grid-cols-[1fr_1fr_0.72fr_auto] items-end gap-2">
+              <label className="grid min-w-0 gap-2">
                 <span className="text-sm font-bold text-slate-700">친구 중간</span>
                 <input
                   type="number"
@@ -202,7 +220,7 @@ export default function InputPage() {
                   className="h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
                 />
               </label>
-              <label className="grid gap-2">
+              <label className="grid min-w-0 gap-2">
                 <span className="text-sm font-bold text-slate-700">친구 기말</span>
                 <input
                   type="number"
@@ -217,10 +235,8 @@ export default function InputPage() {
                   className="h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
                 />
               </label>
-            </div>
-            <div className="flex gap-2">
-              <label className="grid min-w-0 flex-1 gap-2">
-                <span className="text-sm font-bold text-slate-700">친구 중간 등수</span>
+              <label className="grid min-w-0 gap-2">
+                <span className="text-sm font-bold text-slate-700">등수</span>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -237,14 +253,19 @@ export default function InputPage() {
               <button
                 type="submit"
                 aria-label="친구 표본 추가"
-                className="mt-7 flex h-12 w-12 shrink-0 items-center justify-center rounded-none bg-blue-900 text-white shadow-sm transition hover:bg-blue-800"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-none bg-blue-900 text-white shadow-sm transition hover:bg-blue-800"
               >
                 <Plus className="h-5 w-5" />
               </button>
             </div>
           </form>
           <div className="mt-3 min-h-12 rounded-none border border-blue-200 bg-white/70 p-2">
-            {input.friendSamples.length > 0 ? (
+            {sharedSamplesHidden && input.friendSamples.length > 0 ? (
+              <div className="flex min-h-12 items-center gap-2 rounded-none border border-blue-200 bg-white px-3 py-2 text-sm font-bold text-slate-600">
+                <LockKeyhole className="h-4 w-4 text-blue-900" />
+                공유 표본 {input.friendSamples.length}명 비공개
+              </div>
+            ) : input.friendSamples.length > 0 ? (
               <div className="grid gap-2">
                 {input.friendSamples.map((sample, index) => (
                   <div
@@ -314,7 +335,11 @@ export default function InputPage() {
                   <p>{analysis.sampleBiasWarning}</p>
                 </div>
               ) : null}
-              {analysis.sampleConsistencyWarnings.length > 0 ? (
+              {sharedSamplesHidden && analysis.sampleConsistencyWarnings.length > 0 ? (
+                <div className="mt-3 rounded-none border border-blue-200 bg-white p-3 text-sm font-bold text-slate-600">
+                  공유 표본 상세 비공개
+                </div>
+              ) : analysis.sampleConsistencyWarnings.length > 0 ? (
                 <div className="mt-3 grid gap-2">
                   {analysis.sampleConsistencyWarnings.map((warning) => (
                     <div
@@ -373,20 +398,20 @@ export default function InputPage() {
               <span className="text-sm font-bold text-slate-700">
                 표본 기반 신뢰도
               </span>
-              <span className="text-sm font-bold text-blue-900">
+              <span
+                className={[
+                  "text-sm font-bold",
+                  getConfidenceTextClass(analysis.confidencePercent),
+                ].join(" ")}
+              >
                 {analysis.sampleSize > 0
                   ? `${Math.round(analysis.confidencePercent)}%`
                   : "표본 필요"}
               </span>
             </div>
-            <div className="h-3 overflow-hidden rounded-none bg-white">
-              <div
-                className="h-full rounded-none bg-blue-900 transition-all"
-                style={{
-                  width: `${analysis.sampleSize > 0 ? analysis.confidencePercent : 0}%`,
-                }}
-              />
-            </div>
+            <ConfidenceMeter
+              value={analysis.sampleSize > 0 ? analysis.confidencePercent : 0}
+            />
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <StatTile

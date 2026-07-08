@@ -15,7 +15,7 @@ export function Panel({
   return (
     <section
       className={[
-        "relative rounded-none border border-blue-200/80 bg-white/90 p-4 shadow-[0_8px_22px_rgba(30,64,175,0.06)] before:absolute before:inset-y-0 before:left-8 before:w-px before:bg-rose-200/70",
+        "relative rounded-none border border-blue-200/80 bg-white/90 p-4 shadow-[0_8px_22px_rgba(30,64,175,0.06)]",
         className,
       ].join(" ")}
     >
@@ -228,6 +228,29 @@ export function ScoreSlider({
         <span>50</span>
         <span>100</span>
       </div>
+    </div>
+  );
+}
+
+export function getConfidenceTextClass(value: number) {
+  const percent = clamp(value, 0, 100);
+
+  if (percent < 45) return "text-rose-600";
+  if (percent < 72) return "text-orange-600";
+
+  return "text-blue-900";
+}
+
+export function ConfidenceMeter({ value }: { value: number }) {
+  const percent = clamp(value, 0, 100);
+
+  return (
+    <div className="relative h-3 overflow-hidden rounded-none bg-white">
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,#ef4444_0%,#f97316_45%,#2563eb_100%)]" />
+      <div
+        className="absolute inset-y-0 right-0 bg-white transition-all"
+        style={{ left: `${percent}%` }}
+      />
     </div>
   );
 }

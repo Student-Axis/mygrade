@@ -9,6 +9,7 @@ import {
 import { decodeSharedGradeInput } from "./grade-share";
 
 const STORAGE_KEY = "mygrade.input.v4";
+const SHARED_SAMPLES_HIDDEN_KEY = "mygrade.sharedSamplesHidden.v1";
 
 type StoredGradeInput = Partial<GradeInput> & {
   totalStudents?: number;
@@ -19,6 +20,7 @@ type StoredGradeInput = Partial<GradeInput> & {
 export function useGradeModel() {
   const [input, setInput] = useState<GradeInput>(DEFAULT_GRADE_INPUT);
   const [shareImported, setShareImported] = useState(false);
+  const [sharedSamplesHidden, setSharedSamplesHidden] = useState(false);
   const loadedRef = useRef(false);
 
   useEffect(() => {
@@ -29,9 +31,12 @@ export function useGradeModel() {
 
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
+        const hiddenSaved = window.localStorage.getItem(SHARED_SAMPLES_HIDDEN_KEY);
         const sharedData = new URLSearchParams(window.location.search).get("share");
         const sharedInput = sharedData ? decodeSharedGradeInput(sharedData) : null;
         let nextInput = DEFAULT_GRADE_INPUT;
+
+        setSharedSamplesHidden(hiddenSaved === "true");
 
         if (saved) {
           const savedInput = JSON.parse(saved) as StoredGradeInput;
@@ -60,6 +65,8 @@ export function useGradeModel() {
             friendSamples: sharedInput.friendSamples,
           };
           setShareImported(true);
+          setSharedSamplesHidden(true);
+          window.localStorage.setItem(SHARED_SAMPLES_HIDDEN_KEY, "true");
           window.history.replaceState(null, "", window.location.pathname);
         }
 
@@ -90,6 +97,8 @@ export function useGradeModel() {
 
   function resetInput() {
     setInput(DEFAULT_GRADE_INPUT);
+    setSharedSamplesHidden(false);
+    window.localStorage.removeItem(SHARED_SAMPLES_HIDDEN_KEY);
   }
 
   return {
@@ -99,5 +108,6 @@ export function useGradeModel() {
     resetInput,
     analysis,
     shareImported,
+    sharedSamplesHidden,
   };
 }

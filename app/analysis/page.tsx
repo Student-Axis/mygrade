@@ -15,12 +15,18 @@ import {
 } from "recharts";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
-import { Panel, PrimaryLink, StatTile } from "@/components/ui";
+import {
+  ConfidenceMeter,
+  Panel,
+  PrimaryLink,
+  StatTile,
+  getConfidenceTextClass,
+} from "@/components/ui";
 import { round } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 export default function AnalysisPage() {
-  const { input, analysis } = useGradeModel();
+  const { input, analysis, sharedSamplesHidden } = useGradeModel();
 
   if (!analysis.isReady) {
     return (
@@ -73,16 +79,16 @@ export default function AnalysisPage() {
                 <ShieldCheck className="h-4 w-4" />
                 신뢰도
               </span>
-              <span className="text-sm font-bold text-slate-950">
+              <span
+                className={[
+                  "text-sm font-bold",
+                  getConfidenceTextClass(analysis.confidencePercent),
+                ].join(" ")}
+              >
                 {Math.round(analysis.confidencePercent)}%
               </span>
             </div>
-            <div className="h-3 overflow-hidden rounded-none bg-blue-100">
-              <div
-                className="h-full rounded-none bg-blue-900 transition-all"
-                style={{ width: `${analysis.confidencePercent}%` }}
-              />
-            </div>
+            <ConfidenceMeter value={analysis.confidencePercent} />
           </div>
         </Panel>
 
@@ -208,7 +214,11 @@ export default function AnalysisPage() {
               <p>{analysis.sampleBiasWarning}</p>
             </div>
           ) : null}
-          {analysis.sampleConsistencyWarnings.length > 0 ? (
+          {sharedSamplesHidden && analysis.sampleConsistencyWarnings.length > 0 ? (
+            <div className="mt-3 rounded-none border border-blue-200 bg-white p-3 text-sm font-bold text-slate-600">
+              공유 표본 상세 비공개
+            </div>
+          ) : analysis.sampleConsistencyWarnings.length > 0 ? (
             <div className="mt-3 grid gap-2">
               {analysis.sampleConsistencyWarnings.map((warning) => (
                 <div
