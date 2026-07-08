@@ -1,5 +1,11 @@
 export type NumericInput = number | "";
 
+export type FriendSample = {
+  midtermScore: number;
+  finalScore: number;
+  midtermRank: number;
+};
+
 export type GradeInput = {
   subject: string;
   courseStudentCount: NumericInput;
@@ -7,7 +13,7 @@ export type GradeInput = {
   midtermAverage: NumericInput;
   midtermSd: NumericInput;
   midtermRank: string;
-  friendFinalScores: number[];
+  friendSamples: FriendSample[];
   myFinalScore: NumericInput;
 };
 
@@ -39,6 +45,9 @@ export type GradeAnalysis = {
   sampleSize: number;
   sampleMean: number;
   sampleSd: number;
+  averageScoreChange: number;
+  estimatedDifficultyShift: number;
+  rankAdjusted: boolean;
   standardError: number;
   confidence95Score: number;
   confidencePercent: number;
@@ -65,7 +74,7 @@ export const DEFAULT_GRADE_INPUT: GradeInput = {
   midtermAverage: "",
   midtermSd: "",
   midtermRank: "",
-  friendFinalScores: [],
+  friendSamples: [],
   myFinalScore: "",
 };
 
@@ -130,6 +139,21 @@ function sanitizeScores(scores: number[]) {
   return scores
     .filter((value) => Number.isFinite(value))
     .map((value) => clamp(value, 0, 100));
+}
+
+function sanitizeFriendSamples(samples: FriendSample[], courseStudentCount: number) {
+  return samples
+    .filter(
+      (sample) =>
+        Number.isFinite(sample.midtermScore) &&
+        Number.isFinite(sample.finalScore) &&
+        Number.isFinite(sample.midtermRank),
+    )
+    .map((sample) => ({
+      midtermScore: clamp(sample.midtermScore, 0, 100),
+      finalScore: clamp(sample.finalScore, 0, 100),
+      midtermRank: Math.round(clamp(sample.midtermRank, 1, courseStudentCount)),
+    }));
 }
 
 function toNumberOrNull(value: NumericInput) {
@@ -241,32 +265,119 @@ function estimateRank(score: number, average: number, sd: number, courseStudentC
   return clamp(Math.ceil(safeTotal * topRatio), 1, safeTotal);
 }
 
+function rankToZScore(rank: number, courseStudentCount: number) {
+  // 1등은 최상위 꼬리, 마지막 등수는 최하위 꼬리에 위치한다.
+  // rank - 0.5를 쓰면 1등과 꼴등이 무한대 z-score로 튀는 일을 막을 수 있다.
+  const topRatio = clamp((rank - 0.5) / courseStudentCount, 0.0001, 0.9999);
+  const percentileBelow = 1 - topRatio;
+
+  return inverseNormalCdf(percentileBelow);
+}
+
+function estimateFinalDistributionFromFriends(
+  samples: FriendSample[],
+  courseStudentCount: number,
+  midtermAverage: number,
+  midtermSd: number,
+) {
+  const finalScores = samples.map((sample) => sample.finalScore);
+  const rawFinalMean = finalScores.length > 0 ? mean(finalScores) : midtermAverage;
+  const rawFinalSd =
+    finalScores.length >= 2
+      ? Math.max(sampleStandardDeviation(finalScores), 3)
+      : Math.max(midtermSd, 10);
+
+  if (samples.length < 2) {
+    return {
+      average: clamp(rawFinalMean, 0, 100),
+      sd: rawFinalSd,
+      rankAdjusted: false,
+    };
+  }
+
+  const rankZScores = samples.map((sample) =>
+    rankToZScore(sample.midtermRank, courseStudentCount),
+  );
+  const zMean = mean(rankZScores);
+  const finalMean = mean(finalScores);
+  const zVariance =
+    rankZScores.reduce((sum, zScore) => sum + (zScore - zMean) ** 2, 0) /
+    rankZScores.length;
+
+  if (zVariance < 0.0001) {
+    return {
+      average: clamp(rawFinalMean, 0, 100),
+      sd: rawFinalSd,
+      rankAdjusted: false,
+    };
+  }
+
+  const covariance =
+    rankZScores.reduce(
+      (sum, zScore, index) =>
+        sum + (zScore - zMean) * (finalScores[index] - finalMean),
+      0,
+    ) / rankZScores.length;
+  const slope = covariance / zVariance;
+  const intercept = finalMean - slope * zMean;
+
+  // 중간 등수가 높을수록 기말 점수도 높은 방향이어야 랭크 보정 모델이 의미 있다.
+  // 표본이 너무 noisy해서 기울기가 음수면 단순 표본 평균/표준편차로 되돌린다.
+  if (slope <= 0.5) {
+    return {
+      average: clamp(rawFinalMean, 0, 100),
+      sd: rawFinalSd,
+      rankAdjusted: false,
+    };
+  }
+
+  return {
+    average: clamp(intercept, 0, 100),
+    sd: clamp(slope, 3, 40),
+    rankAdjusted: true,
+  };
+}
+
 export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
-  const sampleScores = sanitizeScores(input.friendFinalScores);
-  const sampleSize = sampleScores.length;
+  const courseStudentCount = Math.max(fallbackNumber(input.courseStudentCount, 1), 1);
+  const friendSamples = sanitizeFriendSamples(input.friendSamples, courseStudentCount);
+  const sampleScores = sanitizeScores(friendSamples.map((sample) => sample.finalScore));
+  const sampleSize = friendSamples.length;
   const missingFields = [
     input.subject.trim() ? "" : "과목",
     toNumberOrNull(input.courseStudentCount) === null ? "수강자 수" : "",
     toNumberOrNull(input.myMidtermScore) === null ? "내 중간 점수" : "",
     toNumberOrNull(input.midtermAverage) === null ? "중간 평균" : "",
     toNumberOrNull(input.midtermSd) === null ? "중간 표준편차" : "",
-    sampleSize === 0 ? "친구 기말 표본" : "",
+    sampleSize === 0 ? "친구 추적 표본" : "",
     toNumberOrNull(input.myFinalScore) === null ? "내 예상 기말" : "",
   ].filter(Boolean);
   const isReady = missingFields.length === 0;
-  const courseStudentCount = Math.max(fallbackNumber(input.courseStudentCount, 1), 1);
   const myMidtermScore = fallbackNumber(input.myMidtermScore, 0);
   const midtermAverage = fallbackNumber(input.midtermAverage, 0);
   const midtermSd = fallbackNumber(input.midtermSd, 10);
   const myFinalScore = fallbackNumber(input.myFinalScore, 0);
-  const sampleMean = sampleSize > 0 ? mean(sampleScores) : midtermAverage;
+  const finalDistribution = estimateFinalDistributionFromFriends(
+    friendSamples,
+    courseStudentCount,
+    midtermAverage,
+    midtermSd,
+  );
+  const averageScoreChange =
+    sampleSize > 0
+      ? mean(
+          friendSamples.map(
+            (sample) => sample.finalScore - sample.midtermScore,
+          ),
+        )
+      : 0;
 
-  // 표본이 2개 미만이면 표본 표준편차를 안정적으로 계산할 수 없다.
-  // 이 경우 중간고사 표준편차를 사전 정보처럼 사용해 예측이 지나치게 확신에 차지 않도록 한다.
-  const rawSampleSd = sampleStandardDeviation(sampleScores);
-  const estimatedFinalSd =
-    sampleSize >= 2 ? Math.max(rawSampleSd, 3) : Math.max(midtermSd, 10);
-  const estimatedFinalAverage = clamp(sampleMean, 0, 100);
+  // 친구의 중간 등수를 z-score로 바꾼 뒤 기말 점수와 회귀시키면,
+  // 표본이 상위권 친구에게 몰려 있어도 "그 친구들이 원래 어느 위치였는지"를 기준으로
+  // 기말 평균과 표준편차를 역산할 수 있다. 랭크 보정이 불안정하면 단순 표본 추정으로 후퇴한다.
+  const estimatedFinalAverage = finalDistribution.average;
+  const estimatedFinalSd = finalDistribution.sd;
+  const estimatedDifficultyShift = estimatedFinalAverage - midtermAverage;
   const se = standardError(estimatedFinalSd, Math.max(sampleSize, 1));
 
   // 95% 신뢰구간은 정규근사에서 평균 ± 1.96 * SE로 잡는다.
@@ -384,6 +495,9 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     sampleSize,
     sampleMean: estimatedFinalAverage,
     sampleSd: estimatedFinalSd,
+    averageScoreChange,
+    estimatedDifficultyShift,
+    rankAdjusted: finalDistribution.rankAdjusted,
     standardError: se,
     confidence95Score,
     confidencePercent,

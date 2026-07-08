@@ -18,23 +18,55 @@ import { useGradeModel } from "@/lib/use-grade-model";
 
 export default function InputPage() {
   const { input, updateInput, resetInput, analysis } = useGradeModel();
-  const [friendScoreDraft, setFriendScoreDraft] = useState("");
+  const [friendDraft, setFriendDraft] = useState({
+    midtermScore: "",
+    finalScore: "",
+    midtermRank: "",
+  });
 
-  function addFriendScore() {
-    if (friendScoreDraft.trim() === "") return;
+  const rankMax =
+    typeof input.courseStudentCount === "number" ? input.courseStudentCount : 999;
 
-    const nextScore = clamp(Number(friendScoreDraft), 0, 100);
-
-    if (!Number.isFinite(nextScore)) return;
-
-    updateInput("friendFinalScores", [...input.friendFinalScores, nextScore]);
-    setFriendScoreDraft("");
+  function updateFriendDraft(key: keyof typeof friendDraft, value: string) {
+    setFriendDraft((current) => ({ ...current, [key]: value }));
   }
 
-  function removeFriendScore(indexToRemove: number) {
+  function addFriendSample() {
+    if (
+      friendDraft.midtermScore.trim() === "" ||
+      friendDraft.finalScore.trim() === "" ||
+      friendDraft.midtermRank.trim() === ""
+    ) {
+      return;
+    }
+
+    const midtermScore = Number(friendDraft.midtermScore);
+    const finalScore = Number(friendDraft.finalScore);
+    const midtermRank = Number(friendDraft.midtermRank);
+
+    if (
+      !Number.isFinite(midtermScore) ||
+      !Number.isFinite(finalScore) ||
+      !Number.isFinite(midtermRank)
+    ) {
+      return;
+    }
+
+    updateInput("friendSamples", [
+      ...input.friendSamples,
+      {
+        midtermScore: clamp(midtermScore, 0, 100),
+        finalScore: clamp(finalScore, 0, 100),
+        midtermRank: Math.round(clamp(midtermRank, 1, rankMax)),
+      },
+    ]);
+    setFriendDraft({ midtermScore: "", finalScore: "", midtermRank: "" });
+  }
+
+  function removeFriendSample(indexToRemove: number) {
     updateInput(
-      "friendFinalScores",
-      input.friendFinalScores.filter((_, index) => index !== indexToRemove),
+      "friendSamples",
+      input.friendSamples.filter((_, index) => index !== indexToRemove),
     );
   }
 
@@ -108,55 +140,106 @@ export default function InputPage() {
 
         <Panel>
           <div className="mb-4 flex items-start justify-between gap-3">
-            <SectionTitle title="친구 기말 표본" />
+            <SectionTitle
+              title="친구 추적 표본"
+              caption="중간 위치와 기말 점수를 같이 넣으면 난이도 변화를 보정합니다."
+            />
             <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-sky-50 px-2.5 text-sm font-black text-sky-700">
               <Users className="h-4 w-4" />
               {analysis.sampleSize}명
             </span>
           </div>
           <form
-            className="flex gap-2"
+            className="grid gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              addFriendScore();
+              addFriendSample();
             }}
           >
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={100}
-              value={friendScoreDraft}
-              onChange={(event) => setFriendScoreDraft(event.target.value)}
-              placeholder="점수"
-              className="h-12 min-w-0 flex-1 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
-            />
-            <button
-              type="submit"
-              aria-label="친구 점수 추가"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-sky-500 text-white shadow-sm transition hover:bg-sky-600"
-            >
-              <Plus className="h-5 w-5" />
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-slate-700">친구 중간</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={friendDraft.midtermScore}
+                  onChange={(event) =>
+                    updateFriendDraft("midtermScore", event.target.value)
+                  }
+                  placeholder="점수"
+                  className="h-12 min-w-0 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                />
+              </label>
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-slate-700">친구 기말</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={friendDraft.finalScore}
+                  onChange={(event) =>
+                    updateFriendDraft("finalScore", event.target.value)
+                  }
+                  placeholder="점수"
+                  className="h-12 min-w-0 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                />
+              </label>
+            </div>
+            <div className="flex gap-2">
+              <label className="grid min-w-0 flex-1 gap-2">
+                <span className="text-sm font-bold text-slate-700">친구 중간 등수</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={rankMax}
+                  value={friendDraft.midtermRank}
+                  onChange={(event) =>
+                    updateFriendDraft("midtermRank", event.target.value)
+                  }
+                  placeholder="등수"
+                  className="h-12 min-w-0 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                />
+              </label>
+              <button
+                type="submit"
+                aria-label="친구 표본 추가"
+                className="mt-7 flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-sky-500 text-white shadow-sm transition hover:bg-sky-600"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+            </div>
           </form>
           <div className="mt-3 min-h-12 rounded-lg border border-sky-100 bg-sky-50 p-2">
-            {input.friendFinalScores.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {input.friendFinalScores.map((score, index) => (
-                  <span
-                    key={`${score}-${index}`}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-sky-100 bg-white pl-3 pr-1.5 text-sm font-black text-sky-700 shadow-sm"
+            {input.friendSamples.length > 0 ? (
+              <div className="grid gap-2">
+                {input.friendSamples.map((sample, index) => (
+                  <div
+                    key={`${sample.midtermScore}-${sample.finalScore}-${sample.midtermRank}-${index}`}
+                    className="flex items-center justify-between gap-2 rounded-md border border-sky-100 bg-white px-3 py-2 shadow-sm"
                   >
-                    {score}점
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black text-slate-950">
+                        중간 {sample.midtermScore}점 -&gt; 기말 {sample.finalScore}점
+                      </p>
+                      <p className="mt-0.5 text-xs font-bold text-slate-500">
+                        중간 {sample.midtermRank}등 · 변화{" "}
+                        {sample.finalScore - sample.midtermScore >= 0 ? "+" : ""}
+                        {round(sample.finalScore - sample.midtermScore, 1)}점
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      aria-label={`${score}점 삭제`}
-                      onClick={() => removeFriendScore(index)}
-                      className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition hover:bg-sky-50 hover:text-sky-700"
+                      aria-label={`${index + 1}번째 친구 표본 삭제`}
+                      onClick={() => removeFriendSample(index)}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-sky-50 hover:text-sky-700"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
-                  </span>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -167,17 +250,24 @@ export default function InputPage() {
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <StatTile
-              label="평균"
+              label="기말 추정"
               value={analysis.sampleSize > 0 ? `${round(analysis.sampleMean, 1)}점` : "-"}
             />
             <StatTile
-              label="표준편차"
-              value={analysis.sampleSize > 1 ? `${round(analysis.sampleSd, 1)}` : "-"}
+              label="난이도 변화"
+              value={
+                analysis.sampleSize > 0
+                  ? `${analysis.estimatedDifficultyShift >= 0 ? "+" : ""}${round(
+                      analysis.estimatedDifficultyShift,
+                      1,
+                    )}점`
+                  : "-"
+              }
               tone="slate"
             />
             <StatTile
-              label="표준오차"
-              value={analysis.sampleSize > 1 ? `${round(analysis.standardError, 2)}` : "-"}
+              label="보정"
+              value={analysis.rankAdjusted ? "등수 기반" : "표본 기반"}
               tone="green"
             />
           </div>

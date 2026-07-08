@@ -85,6 +85,7 @@ export default function AnalysisPage() {
               />
             </div>
             <p className="mt-2 text-xs font-semibold text-slate-500">
+              {analysis.rankAdjusted ? "중간등수 기반 보정" : "표본 점수 기반 추정"} ·
               95% 평균 오차 ±{round(analysis.confidence95Score, 1)}점
             </p>
           </div>
@@ -160,14 +161,30 @@ export default function AnalysisPage() {
         <div className="grid grid-cols-2 gap-3">
           <StatTile label="표본 수" value={`${analysis.sampleSize}명`} />
           <StatTile label="기말 평균 추정" value={`${round(analysis.sampleMean, 1)}점`} />
-          <StatTile label="합산 평균" value={`${round(analysis.compositeAverage, 1)}점`} tone="slate" />
-          <StatTile label="Z-score" value={`${round(analysis.zScore, 2)}`} tone="green" />
+          <StatTile
+            label="난이도 변화"
+            value={`${analysis.estimatedDifficultyShift >= 0 ? "+" : ""}${round(
+              analysis.estimatedDifficultyShift,
+              1,
+            )}점`}
+            tone="slate"
+          />
+          <StatTile
+            label="친구 평균 변화"
+            value={`${analysis.averageScoreChange >= 0 ? "+" : ""}${round(
+              analysis.averageScoreChange,
+              1,
+            )}점`}
+            tone="green"
+          />
         </div>
 
         <Panel>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-black text-slate-950">친구 표본 분포</h2>
-            <span className="text-xs font-black text-slate-400">10점 단위</span>
+            <h2 className="text-base font-black text-slate-950">친구 기말 분포</h2>
+            <span className="text-xs font-black text-slate-400">
+              {analysis.rankAdjusted ? "중간등수 보정 적용" : "10점 단위"}
+            </span>
           </div>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">

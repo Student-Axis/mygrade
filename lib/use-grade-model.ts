@@ -7,11 +7,12 @@ import {
   type GradeInput,
 } from "./grade-analysis";
 
-const STORAGE_KEY = "mygrade.input.v3";
+const STORAGE_KEY = "mygrade.input.v4";
 
 type StoredGradeInput = Partial<GradeInput> & {
   totalStudents?: number;
   sampleInput?: string;
+  friendFinalScores?: number[];
 };
 
 export function useGradeModel() {
@@ -38,14 +39,8 @@ export function useGradeModel() {
               savedInput.courseStudentCount ??
               totalStudents ??
               DEFAULT_GRADE_INPUT.courseStudentCount,
-            friendFinalScores:
-              savedInput.friendFinalScores ??
-              (savedInput.sampleInput
-                ? savedInput.sampleInput
-                    .split(/[\s,]+/g)
-                    .map((token) => Number(token.trim()))
-                    .filter((value) => Number.isFinite(value))
-                : DEFAULT_GRADE_INPUT.friendFinalScores),
+            friendSamples:
+              savedInput.friendSamples ?? DEFAULT_GRADE_INPUT.friendSamples,
           });
         }
       } catch {
