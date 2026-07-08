@@ -41,6 +41,21 @@ export type HistogramBin = {
   count: number;
 };
 
+export type SampleRankBuckets = {
+  top: number;
+  middle: number;
+  lower: number;
+};
+
+export type SampleConsistencyWarning = {
+  sampleIndex: number;
+  midtermScore: number;
+  actualRank: number;
+  expectedRank: number;
+  rankGap: number;
+  message: string;
+};
+
 export type GradeAnalysis = {
   isReady: boolean;
   missingFields: string[];
@@ -49,6 +64,9 @@ export type GradeAnalysis = {
   sampleSize: number;
   sampleMean: number;
   sampleSd: number;
+  sampleRankBuckets: SampleRankBuckets;
+  sampleBiasWarning: string | null;
+  sampleConsistencyWarnings: SampleConsistencyWarning[];
   averageScoreChange: number;
   estimatedDifficultyShift: number;
   rankAdjusted: boolean;
@@ -282,6 +300,92 @@ function estimateRank(score: number, average: number, sd: number, courseStudentC
   return clamp(Math.ceil(safeTotal * topRatio), 1, safeTotal);
 }
 
+function getSampleRankBuckets(
+  samples: FriendSample[],
+  courseStudentCount: number,
+): SampleRankBuckets {
+  return samples.reduce(
+    (buckets, sample) => {
+      const topPercent = (sample.midtermRank / courseStudentCount) * 100;
+
+      if (topPercent <= 34) {
+        buckets.top += 1;
+      } else if (topPercent <= 66) {
+        buckets.middle += 1;
+      } else {
+        buckets.lower += 1;
+      }
+
+      return buckets;
+    },
+    { top: 0, middle: 0, lower: 0 },
+  );
+}
+
+function getSampleBiasWarning(
+  buckets: SampleRankBuckets,
+  sampleSize: number,
+) {
+  if (sampleSize < 3) return null;
+
+  const topRatio = buckets.top / sampleSize;
+  const middleRatio = buckets.middle / sampleSize;
+  const lowerRatio = buckets.lower / sampleSize;
+
+  if (topRatio >= 0.7) {
+    return "현재 표본이 상위권에 치우쳐 있어요. 중위권/하위권 친구도 추가하면 평균 추정이 안정됩니다.";
+  }
+
+  if (lowerRatio >= 0.7) {
+    return "현재 표본이 하위권에 치우쳐 있어요. 상위권/중위권 친구도 추가하면 상위권 컷 추정이 좋아집니다.";
+  }
+
+  if (middleRatio >= 0.8) {
+    return "현재 표본이 중위권에 몰려 있어요. 상위권과 하위권 표본이 있으면 표준편차 추정이 좋아집니다.";
+  }
+
+  return null;
+}
+
+function getSampleConsistencyWarnings(
+  samples: FriendSample[],
+  midtermAverage: number,
+  midtermSd: number,
+  courseStudentCount: number,
+  canCheckConsistency: boolean,
+) {
+  if (!canCheckConsistency) return [];
+
+  const minimumRankGap = Math.max(15, Math.round(courseStudentCount * 0.12));
+
+  return samples
+    .map((sample, index) => {
+      const expectedRank = estimateRank(
+        sample.midtermScore,
+        midtermAverage,
+        midtermSd,
+        courseStudentCount,
+      );
+      const rankGap = Math.abs(expectedRank - sample.midtermRank);
+      const percentileGap = rankGap / courseStudentCount;
+
+      if (rankGap < minimumRankGap || percentileGap < 0.18) return null;
+
+      return {
+        sampleIndex: index,
+        midtermScore: sample.midtermScore,
+        actualRank: sample.midtermRank,
+        expectedRank,
+        rankGap,
+        message:
+          expectedRank < sample.midtermRank
+            ? "중간 점수에 비해 등수가 낮게 입력됐을 수 있어요."
+            : "중간 점수에 비해 등수가 높게 입력됐을 수 있어요.",
+      };
+    })
+    .filter((warning): warning is SampleConsistencyWarning => warning !== null);
+}
+
 function rankToZScore(rank: number, courseStudentCount: number) {
   // 1등은 최상위 꼬리, 마지막 등수는 최하위 꼬리에 위치한다.
   // rank - 0.5를 쓰면 1등과 꼴등이 무한대 z-score로 튀는 일을 막을 수 있다.
@@ -376,6 +480,19 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const midtermAverage = fallbackNumber(input.midtermAverage, 0);
   const midtermSd = fallbackNumber(input.midtermSd, 10);
   const myFinalScore = fallbackNumber(input.myFinalScore, 0);
+  const canCheckConsistency =
+    toNumberOrNull(input.courseStudentCount) !== null &&
+    toNumberOrNull(input.midtermAverage) !== null &&
+    toNumberOrNull(input.midtermSd) !== null;
+  const sampleRankBuckets = getSampleRankBuckets(friendSamples, courseStudentCount);
+  const sampleBiasWarning = getSampleBiasWarning(sampleRankBuckets, sampleSize);
+  const sampleConsistencyWarnings = getSampleConsistencyWarnings(
+    friendSamples,
+    midtermAverage,
+    midtermSd,
+    courseStudentCount,
+    canCheckConsistency,
+  );
   const finalDistribution = estimateFinalDistributionFromFriends(
     friendSamples,
     courseStudentCount,
@@ -515,6 +632,9 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     sampleSize,
     sampleMean: estimatedFinalAverage,
     sampleSd: estimatedFinalSd,
+    sampleRankBuckets,
+    sampleBiasWarning,
+    sampleConsistencyWarnings,
     averageScoreChange,
     estimatedDifficultyShift,
     rankAdjusted: finalDistribution.rankAdjusted,

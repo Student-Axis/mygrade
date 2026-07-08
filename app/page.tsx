@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, RotateCcw, Users, X } from "lucide-react";
+import { AlertTriangle, Check, Link2, Plus, RotateCcw, Users, X } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
 import {
   GradeScaleSwitch,
@@ -15,15 +15,17 @@ import {
   SubjectSelect,
 } from "@/components/ui";
 import { clamp, round } from "@/lib/grade-analysis";
+import { buildShareUrl } from "@/lib/grade-share";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 export default function InputPage() {
-  const { input, updateInput, resetInput, analysis } = useGradeModel();
+  const { input, updateInput, resetInput, analysis, shareImported } = useGradeModel();
   const [friendDraft, setFriendDraft] = useState({
     midtermScore: "",
     finalScore: "",
     midtermRank: "",
   });
+  const [shareCopied, setShareCopied] = useState(false);
 
   const rankMax =
     typeof input.courseStudentCount === "number" ? input.courseStudentCount : 999;
@@ -71,10 +73,22 @@ export default function InputPage() {
     );
   }
 
+  async function copyShareLink() {
+    const shareUrl = buildShareUrl(input);
+
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(shareUrl);
+    } else {
+      window.prompt("공유 링크를 복사하세요", shareUrl);
+    }
+    setShareCopied(true);
+    window.setTimeout(() => setShareCopied(false), 1800);
+  }
+
   return (
     <AppFrame
       title="성적 입력"
-      subtitle={input.subject || "과목 선택 전"}
+      subtitle={input.subject || undefined}
       action={
         <SoftButton onClick={resetInput}>
           <RotateCcw className="mr-1.5 h-4 w-4" />
@@ -83,6 +97,12 @@ export default function InputPage() {
       }
     >
       <div className="grid gap-4">
+        {shareImported ? (
+          <div className="rounded-none border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
+            공유 데이터 적용됨
+          </div>
+        ) : null}
+
         <Panel>
           <SectionTitle title="과목" />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -103,6 +123,14 @@ export default function InputPage() {
               onChange={(value) => updateInput("courseStudentCount", value)}
             />
           </div>
+          <button
+            type="button"
+            onClick={copyShareLink}
+            className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-none border border-blue-200 bg-white/70 px-4 text-sm font-bold text-blue-900 transition hover:bg-blue-50"
+          >
+            {shareCopied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+            {shareCopied ? "공유 링크 복사됨" : "공통 입력값 공유"}
+          </button>
         </Panel>
 
         <Panel>
@@ -137,7 +165,7 @@ export default function InputPage() {
                 onChange={(event) => updateInput("midtermRank", event.target.value)}
                 inputMode="numeric"
                 placeholder="선택"
-                className="h-12 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                className="h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
               />
             </label>
           </div>
@@ -145,11 +173,8 @@ export default function InputPage() {
 
         <Panel>
           <div className="mb-4 flex items-start justify-between gap-3">
-            <SectionTitle
-              title="친구 추적 표본"
-              caption="중간 위치와 기말 점수를 같이 넣으면 난이도 변화를 보정합니다."
-            />
-            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-sky-50 px-2.5 text-sm font-black text-sky-700">
+            <SectionTitle title="친구 추적 표본" />
+            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-none bg-white/70 px-2.5 text-sm font-bold text-blue-900">
               <Users className="h-4 w-4" />
               {analysis.sampleSize}명
             </span>
@@ -174,7 +199,7 @@ export default function InputPage() {
                     updateFriendDraft("midtermScore", event.target.value)
                   }
                   placeholder="점수"
-                  className="h-12 min-w-0 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                  className="h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
                 />
               </label>
               <label className="grid gap-2">
@@ -189,7 +214,7 @@ export default function InputPage() {
                     updateFriendDraft("finalScore", event.target.value)
                   }
                   placeholder="점수"
-                  className="h-12 min-w-0 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                  className="h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
                 />
               </label>
             </div>
@@ -206,28 +231,28 @@ export default function InputPage() {
                     updateFriendDraft("midtermRank", event.target.value)
                   }
                   placeholder="등수"
-                  className="h-12 min-w-0 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+                  className="h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
                 />
               </label>
               <button
                 type="submit"
                 aria-label="친구 표본 추가"
-                className="mt-7 flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-sky-500 text-white shadow-sm transition hover:bg-sky-600"
+                className="mt-7 flex h-12 w-12 shrink-0 items-center justify-center rounded-none bg-blue-900 text-white shadow-sm transition hover:bg-blue-800"
               >
                 <Plus className="h-5 w-5" />
               </button>
             </div>
           </form>
-          <div className="mt-3 min-h-12 rounded-lg border border-sky-100 bg-sky-50 p-2">
+          <div className="mt-3 min-h-12 rounded-none border border-blue-200 bg-white/70 p-2">
             {input.friendSamples.length > 0 ? (
               <div className="grid gap-2">
                 {input.friendSamples.map((sample, index) => (
                   <div
                     key={`${sample.midtermScore}-${sample.finalScore}-${sample.midtermRank}-${index}`}
-                    className="flex items-center justify-between gap-2 rounded-md border border-sky-100 bg-white px-3 py-2 shadow-sm"
+                    className="flex items-center justify-between gap-2 rounded-none border border-blue-200 bg-white px-3 py-2 shadow-sm"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-black text-slate-950">
+                      <p className="truncate text-sm font-bold text-slate-950">
                         중간 {sample.midtermScore}점 -&gt; 기말 {sample.finalScore}점
                       </p>
                       <p className="mt-0.5 text-xs font-bold text-slate-500">
@@ -240,7 +265,7 @@ export default function InputPage() {
                       type="button"
                       aria-label={`${index + 1}번째 친구 표본 삭제`}
                       onClick={() => removeFriendSample(index)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-sky-50 hover:text-sky-700"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-slate-400 transition hover:bg-white/70 hover:text-blue-900"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -253,6 +278,65 @@ export default function InputPage() {
               </p>
             )}
           </div>
+          {analysis.sampleSize > 0 ? (
+            <div className="mt-3 rounded-none border border-blue-200 bg-white p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-bold text-slate-700">
+                  중간 등수 분포
+                </span>
+                <span className="text-xs font-bold text-slate-400">
+                  상위/중위/하위
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-none bg-white/70 px-2 py-2 text-center">
+                  <p className="text-xs font-bold text-slate-500">상위권</p>
+                  <p className="mt-1 text-lg font-bold text-blue-900">
+                    {analysis.sampleRankBuckets.top}명
+                  </p>
+                </div>
+                <div className="rounded-none bg-white/70 px-2 py-2 text-center">
+                  <p className="text-xs font-bold text-slate-500">중위권</p>
+                  <p className="mt-1 text-lg font-bold text-blue-900">
+                    {analysis.sampleRankBuckets.middle}명
+                  </p>
+                </div>
+                <div className="rounded-none bg-white/70 px-2 py-2 text-center">
+                  <p className="text-xs font-bold text-slate-500">하위권</p>
+                  <p className="mt-1 text-lg font-bold text-blue-900">
+                    {analysis.sampleRankBuckets.lower}명
+                  </p>
+                </div>
+              </div>
+              {analysis.sampleBiasWarning ? (
+                <div className="mt-3 flex gap-2 rounded-none border border-amber-100 bg-amber-50 p-3 text-sm font-bold text-amber-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <p>{analysis.sampleBiasWarning}</p>
+                </div>
+              ) : null}
+              {analysis.sampleConsistencyWarnings.length > 0 ? (
+                <div className="mt-3 grid gap-2">
+                  {analysis.sampleConsistencyWarnings.map((warning) => (
+                    <div
+                      key={`${warning.sampleIndex}-${warning.expectedRank}-${warning.actualRank}`}
+                      className="rounded-none border border-rose-100 bg-rose-50 p-3 text-sm font-bold text-rose-700"
+                    >
+                      <div className="flex gap-2">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <div>
+                          <p>{warning.message}</p>
+                          <p className="mt-1 text-xs text-rose-600">
+                            {warning.midtermScore}점 기준 예상 {warning.expectedRank}등,
+                            입력 {warning.actualRank}등
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="mt-3 grid grid-cols-3 gap-2">
             <StatTile
               label="기말 추정"
@@ -284,6 +368,26 @@ export default function InputPage() {
             value={input.myFinalScore}
             onChange={(value) => updateInput("myFinalScore", clamp(value, 0, 100))}
           />
+          <div className="mt-3 rounded-none border border-blue-200 bg-white/70 p-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="text-sm font-bold text-slate-700">
+                표본 기반 신뢰도
+              </span>
+              <span className="text-sm font-bold text-blue-900">
+                {analysis.sampleSize > 0
+                  ? `${Math.round(analysis.confidencePercent)}%`
+                  : "표본 필요"}
+              </span>
+            </div>
+            <div className="h-3 overflow-hidden rounded-none bg-white">
+              <div
+                className="h-full rounded-none bg-blue-900 transition-all"
+                style={{
+                  width: `${analysis.sampleSize > 0 ? analysis.confidencePercent : 0}%`,
+                }}
+              />
+            </div>
+          </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <StatTile
               label="예상 등수"

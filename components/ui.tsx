@@ -15,7 +15,7 @@ export function Panel({
   return (
     <section
       className={[
-        "rounded-lg border border-sky-100 bg-white p-4 shadow-[0_10px_30px_rgba(14,165,233,0.08)]",
+        "relative rounded-none border border-blue-200/80 bg-white/90 p-4 shadow-[0_8px_22px_rgba(30,64,175,0.06)] before:absolute before:inset-y-0 before:left-8 before:w-px before:bg-rose-200/70",
         className,
       ].join(" ")}
     >
@@ -33,8 +33,8 @@ export function SectionTitle({
 }) {
   return (
     <div className="mb-4">
-      <h2 className="text-base font-black text-slate-950">{title}</h2>
-      {caption ? <p className="mt-1 text-sm font-medium text-slate-500">{caption}</p> : null}
+      <h2 className="border-b border-blue-200/80 pb-1 text-base font-bold text-slate-900">{title}</h2>
+      {caption ? <p className="mt-2 text-sm font-semibold text-slate-500">{caption}</p> : null}
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function TextField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-12 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:bg-white"
+        className="h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
       />
     </label>
   );
@@ -109,7 +109,7 @@ export function SubjectSelect({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-12 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition focus:border-sky-400 focus:bg-white"
+        className="h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white"
       >
         <option value="" disabled>
           과목 선택
@@ -153,7 +153,7 @@ export function NumberField({
 
           onChange(rawValue === "" ? "" : clamp(Number(rawValue), min, max));
         }}
-        className="h-12 rounded-md border border-sky-100 bg-sky-50 px-3 text-base font-semibold text-slate-950 outline-none transition focus:border-sky-400 focus:bg-white"
+        className="h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white"
       />
     </label>
   );
@@ -169,7 +169,7 @@ export function GradeScaleSwitch({
   return (
     <div className="grid gap-2">
       <span className="text-sm font-bold text-slate-700">등급제</span>
-      <div className="grid h-12 grid-cols-2 rounded-md border border-sky-100 bg-sky-50 p-1">
+      <div className="grid h-12 grid-cols-2 border border-blue-200 bg-white/70 p-1">
         {[
           { value: "5" as const, label: "5등급제" },
           { value: "9" as const, label: "9등급제" },
@@ -182,10 +182,10 @@ export function GradeScaleSwitch({
               type="button"
               onClick={() => onChange(option.value)}
               className={[
-                "rounded-md text-sm font-black transition",
+                "text-sm font-bold transition",
                 active
-                  ? "bg-sky-500 text-white shadow-sm"
-                  : "text-slate-500 hover:bg-white hover:text-sky-700",
+                  ? "bg-blue-900 text-white shadow-sm"
+                  : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
               ].join(" ")}
             >
               {option.label}
@@ -208,10 +208,10 @@ export function ScoreSlider({
   const sliderValue = hasValue ? value : 50;
 
   return (
-    <div className="rounded-lg border border-sky-100 bg-sky-50 p-4">
+    <div className="border border-blue-200 bg-white/70 p-4">
       <div className="mb-3 flex items-center justify-between">
         <span className="text-sm font-bold text-slate-600">예상 기말</span>
-        <span className="text-3xl font-black text-sky-600">
+        <span className="text-3xl font-bold text-blue-900">
           {hasValue ? `${value}점` : "선택 전"}
         </span>
       </div>
@@ -242,16 +242,16 @@ export function StatTile({
   tone?: "blue" | "green" | "rose" | "slate";
 }) {
   const tones = {
-    blue: "bg-sky-50 text-sky-700 border-sky-100",
-    green: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    rose: "bg-rose-50 text-rose-700 border-rose-100",
-    slate: "bg-slate-50 text-slate-700 border-slate-100",
+    blue: "bg-white/80 text-blue-900 border-blue-200",
+    green: "bg-white/80 text-emerald-800 border-emerald-200",
+    rose: "bg-white/80 text-rose-800 border-rose-200",
+    slate: "bg-white/80 text-slate-700 border-slate-200",
   };
 
   return (
-    <div className={`rounded-lg border p-3 ${tones[tone]}`}>
+    <div className={`border p-3 ${tones[tone]}`}>
       <p className="text-xs font-bold opacity-75">{label}</p>
-      <p className="mt-1 text-xl font-black">{value}</p>
+      <p className="mt-1 text-xl font-bold">{value}</p>
     </div>
   );
 }
@@ -266,7 +266,7 @@ export function PrimaryLink({
   return (
     <Link
       href={href}
-      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md bg-sky-500 px-4 text-base font-black text-white shadow-sm transition hover:bg-sky-600"
+      className="inline-flex h-12 w-full items-center justify-center gap-2 border border-blue-900 bg-blue-900 px-4 text-base font-bold text-white shadow-sm transition hover:bg-blue-800"
     >
       {children}
       <ChevronRight className="h-5 w-5" />
@@ -285,7 +285,7 @@ export function SoftButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-10 items-center justify-center rounded-md border border-sky-100 bg-white px-3 text-sm font-black text-sky-700 shadow-sm transition hover:bg-sky-50"
+      className="inline-flex h-10 items-center justify-center border border-blue-200 bg-white/80 px-3 text-sm font-bold text-blue-900 shadow-sm transition hover:bg-blue-50"
     >
       {children}
     </button>

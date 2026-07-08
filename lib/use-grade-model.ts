@@ -6,6 +6,7 @@ import {
   DEFAULT_GRADE_INPUT,
   type GradeInput,
 } from "./grade-analysis";
+import { decodeSharedGradeInput } from "./grade-share";
 
 const STORAGE_KEY = "mygrade.input.v4";
 
@@ -17,6 +18,7 @@ type StoredGradeInput = Partial<GradeInput> & {
 
 export function useGradeModel() {
   const [input, setInput] = useState<GradeInput>(DEFAULT_GRADE_INPUT);
+  const [shareImported, setShareImported] = useState(false);
   const loadedRef = useRef(false);
 
   useEffect(() => {
@@ -27,12 +29,15 @@ export function useGradeModel() {
 
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
+        const sharedData = new URLSearchParams(window.location.search).get("share");
+        const sharedInput = sharedData ? decodeSharedGradeInput(sharedData) : null;
+        let nextInput = DEFAULT_GRADE_INPUT;
 
         if (saved) {
           const savedInput = JSON.parse(saved) as StoredGradeInput;
           const { totalStudents, ...rest } = savedInput;
 
-          setInput({
+          nextInput = {
             ...DEFAULT_GRADE_INPUT,
             ...rest,
             courseStudentCount:
@@ -41,8 +46,24 @@ export function useGradeModel() {
               DEFAULT_GRADE_INPUT.courseStudentCount,
             friendSamples:
               savedInput.friendSamples ?? DEFAULT_GRADE_INPUT.friendSamples,
-          });
+          };
         }
+
+        if (sharedInput) {
+          nextInput = {
+            ...nextInput,
+            subject: sharedInput.subject,
+            gradeScale: sharedInput.gradeScale,
+            courseStudentCount: sharedInput.courseStudentCount,
+            midtermAverage: sharedInput.midtermAverage,
+            midtermSd: sharedInput.midtermSd,
+            friendSamples: sharedInput.friendSamples,
+          };
+          setShareImported(true);
+          window.history.replaceState(null, "", window.location.pathname);
+        }
+
+        setInput(nextInput);
       } catch {
         setInput(DEFAULT_GRADE_INPUT);
       } finally {
@@ -77,5 +98,6 @@ export function useGradeModel() {
     updateInput,
     resetInput,
     analysis,
+    shareImported,
   };
 }

@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ShieldCheck } from "lucide-react";
+import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
 import { Panel, PrimaryLink, StatTile } from "@/components/ui";
 import { round } from "@/lib/grade-analysis";
@@ -24,18 +24,17 @@ export default function AnalysisPage() {
 
   if (!analysis.isReady) {
     return (
-      <AppFrame title="분석 결과" subtitle={input.subject || "입력 대기"}>
+      <AppFrame title="분석 결과" subtitle={input.subject || undefined}>
         <div className="grid gap-4">
-          <Panel className="bg-gradient-to-b from-white to-sky-50">
-            <p className="text-sm font-black text-sky-700">예측 준비 중</p>
-            <h2 className="mt-2 text-3xl font-black tracking-normal text-slate-950">
-              필요한 값을 먼저 입력해 주세요
+          <Panel className="bg-white/80">
+            <h2 className="text-3xl font-bold tracking-normal text-slate-950">
+              입력 필요
             </h2>
             <div className="mt-4 flex flex-wrap gap-2">
               {analysis.missingFields.map((field) => (
                 <span
                   key={field}
-                  className="rounded-md border border-sky-100 bg-white px-3 py-1.5 text-sm font-black text-sky-700"
+                  className="rounded-none border border-blue-200 bg-white px-3 py-1.5 text-sm font-bold text-blue-900"
                 >
                   {field}
                 </span>
@@ -51,50 +50,46 @@ export default function AnalysisPage() {
   return (
     <AppFrame title="분석 결과" subtitle={input.subject}>
       <div className="grid gap-4">
-        <Panel className="bg-gradient-to-b from-white to-sky-50">
+        <Panel className="bg-white/80">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-black text-sky-700">예상 최종 등수</p>
-              <p className="mt-1 text-6xl font-black tracking-normal text-slate-950">
+              <p className="text-sm font-bold text-blue-900">예상 최종 등수</p>
+              <p className="mt-1 text-6xl font-bold tracking-normal text-slate-950">
                 {analysis.rank}등
               </p>
               <p className="mt-2 text-base font-bold text-slate-600">
                 상위 {round(analysis.topPercent, 1)}% · {analysis.likelyGrade}등급
               </p>
             </div>
-            <div className="rounded-lg border border-rose-100 bg-white px-3 py-2 text-right shadow-sm">
-              <p className="text-xs font-black text-rose-500">오차</p>
-              <p className="text-2xl font-black text-rose-600">±{analysis.rankError}등</p>
+            <div className="rounded-none border border-rose-100 bg-white px-3 py-2 text-right shadow-sm">
+              <p className="text-xs font-bold text-rose-500">오차</p>
+              <p className="text-2xl font-bold text-rose-600">±{analysis.rankError}등</p>
             </div>
           </div>
 
-          <div className="mt-5 rounded-lg border border-sky-100 bg-white p-3">
+          <div className="mt-5 rounded-none border border-blue-200 bg-white p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-sm font-black text-sky-700">
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-900">
                 <ShieldCheck className="h-4 w-4" />
                 신뢰도
               </span>
-              <span className="text-sm font-black text-slate-950">
+              <span className="text-sm font-bold text-slate-950">
                 {Math.round(analysis.confidencePercent)}%
               </span>
             </div>
-            <div className="h-3 overflow-hidden rounded-md bg-sky-100">
+            <div className="h-3 overflow-hidden rounded-none bg-blue-100">
               <div
-                className="h-full rounded-md bg-sky-500 transition-all"
+                className="h-full rounded-none bg-blue-900 transition-all"
                 style={{ width: `${analysis.confidencePercent}%` }}
               />
             </div>
-            <p className="mt-2 text-xs font-semibold text-slate-500">
-              {analysis.rankAdjusted ? "중간등수 기반 보정" : "표본 점수 기반 추정"} ·
-              95% 평균 오차 ±{round(analysis.confidence95Score, 1)}점
-            </p>
           </div>
         </Panel>
 
         <Panel>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-black text-slate-950">최종 점수 분포</h2>
-            <span className="text-xs font-black text-slate-400">
+            <h2 className="text-base font-bold text-slate-950">최종 점수 분포</h2>
+            <span className="text-xs font-bold text-slate-400">
               내 합산 {round(analysis.myCompositeScore, 1)}점
             </span>
           </div>
@@ -104,21 +99,21 @@ export default function AnalysisPage() {
                 data={analysis.distribution}
                 margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
               >
-                <CartesianGrid stroke="#e0f2fe" vertical={false} />
+                <CartesianGrid stroke="#dbeafe" vertical={false} />
                 <XAxis
                   dataKey="score"
                   type="number"
                   domain={["dataMin", "dataMax"]}
                   tick={{ fill: "#64748b", fontSize: 11, fontWeight: 700 }}
                   tickLine={false}
-                  axisLine={{ stroke: "#bae6fd" }}
+                  axisLine={{ stroke: "#bfdbfe" }}
                 />
                 <YAxis hide domain={[0, "dataMax"]} />
                 <Tooltip
-                  cursor={{ stroke: "#7dd3fc" }}
+                  cursor={{ stroke: "#93c5fd" }}
                   contentStyle={{
                     background: "#ffffff",
-                    border: "1px solid #bae6fd",
+                    border: "1px solid #bfdbfe",
                     borderRadius: 8,
                     color: "#0f172a",
                     boxShadow: "0 8px 24px rgba(14,165,233,0.12)",
@@ -148,10 +143,10 @@ export default function AnalysisPage() {
                 <Line
                   type="monotone"
                   dataKey="density"
-                  stroke="#0284c7"
+                  stroke="#1d4ed8"
                   strokeWidth={3}
                   dot={false}
-                  activeDot={{ r: 4, fill: "#0284c7" }}
+                  activeDot={{ r: 4, fill: "#1d4ed8" }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -182,8 +177,59 @@ export default function AnalysisPage() {
 
         <Panel>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-black text-slate-950">친구 기말 분포</h2>
-            <span className="text-xs font-black text-slate-400">
+            <h2 className="text-base font-bold text-slate-950">중간 등수 표본 진단</h2>
+            <span className="text-xs font-bold text-slate-400">
+              {analysis.sampleSize}명 기준
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-none bg-white/70 px-2 py-2 text-center">
+              <p className="text-xs font-bold text-slate-500">상위권</p>
+              <p className="mt-1 text-lg font-bold text-blue-900">
+                {analysis.sampleRankBuckets.top}명
+              </p>
+            </div>
+            <div className="rounded-none bg-white/70 px-2 py-2 text-center">
+              <p className="text-xs font-bold text-slate-500">중위권</p>
+              <p className="mt-1 text-lg font-bold text-blue-900">
+                {analysis.sampleRankBuckets.middle}명
+              </p>
+            </div>
+            <div className="rounded-none bg-white/70 px-2 py-2 text-center">
+              <p className="text-xs font-bold text-slate-500">하위권</p>
+              <p className="mt-1 text-lg font-bold text-blue-900">
+                {analysis.sampleRankBuckets.lower}명
+              </p>
+            </div>
+          </div>
+          {analysis.sampleBiasWarning ? (
+            <div className="mt-3 flex gap-2 rounded-none border border-amber-100 bg-amber-50 p-3 text-sm font-bold text-amber-800">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>{analysis.sampleBiasWarning}</p>
+            </div>
+          ) : null}
+          {analysis.sampleConsistencyWarnings.length > 0 ? (
+            <div className="mt-3 grid gap-2">
+              {analysis.sampleConsistencyWarnings.map((warning) => (
+                <div
+                  key={`${warning.sampleIndex}-${warning.expectedRank}-${warning.actualRank}`}
+                  className="rounded-none border border-rose-100 bg-rose-50 p-3 text-sm font-bold text-rose-700"
+                >
+                  <p>{warning.message}</p>
+                  <p className="mt-1 text-xs text-rose-600">
+                    {warning.midtermScore}점 기준 예상 {warning.expectedRank}등, 입력{" "}
+                    {warning.actualRank}등
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </Panel>
+
+        <Panel>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-950">친구 기말 분포</h2>
+            <span className="text-xs font-bold text-slate-400">
               {analysis.rankAdjusted ? "중간등수 보정 적용" : "10점 단위"}
             </span>
           </div>
@@ -201,17 +247,17 @@ export default function AnalysisPage() {
                 />
                 <YAxis hide allowDecimals={false} />
                 <Tooltip
-                  cursor={{ fill: "#e0f2fe" }}
+                  cursor={{ fill: "#dbeafe" }}
                   contentStyle={{
                     background: "#ffffff",
-                    border: "1px solid #bae6fd",
+                    border: "1px solid #bfdbfe",
                     borderRadius: 8,
                     color: "#0f172a",
                   }}
                   formatter={(value) => [`${Number(value ?? 0)}명`, "표본"]}
                   labelFormatter={(label) => `${String(label)}점대`}
                 />
-                <Bar dataKey="count" fill="#38bdf8" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="count" fill="#1d4ed8" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
