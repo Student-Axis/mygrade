@@ -78,6 +78,8 @@ export type GradeAnalysis = {
   myCompositeScore: number;
   zScore: number;
   topPercent: number;
+  statisticalRank: number;
+  observedHigherCount: number;
   rank: number;
   lowerRank: number;
   upperRank: number;
@@ -298,6 +300,17 @@ function estimateRank(score: number, average: number, sd: number, courseStudentC
   const topRatio = clamp(1 - percentileBelow, 0, 1);
 
   return clamp(Math.ceil(safeTotal * topRatio), 1, safeTotal);
+}
+
+function countObservedHigherSamples(samples: FriendSample[], myCompositeScore: number) {
+  // 친구 표본은 실제로 관측된 학생들이다.
+  // 정규분포 모델이 내 등수를 너무 좋게 예측해도, 표본 안에 나보다 합산점수가 높은 학생이 있으면
+  // 내 등수는 최소 "그 학생 수 + 1"로 내려가야 한다. 이는 통계 추정보다 강한 관측 하한이다.
+  return samples.filter((sample) => {
+    const friendCompositeScore = (sample.midtermScore + sample.finalScore) / 2;
+
+    return friendCompositeScore > myCompositeScore;
+  }).length;
 }
 
 function getSampleRankBuckets(
@@ -528,13 +541,19 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const myCompositeScore = (myMidtermScore + myFinalScore) / 2;
   const zScore =
     (myCompositeScore - compositeAverage) / Math.max(compositeSd, 0.1);
-  const topPercent = clamp((1 - normalCdf(zScore)) * 100, 0, 100);
-  const rank = estimateRank(
+  const statisticalRank = estimateRank(
     myCompositeScore,
     compositeAverage,
     compositeSd,
     courseStudentCount,
   );
+  const observedHigherCount = countObservedHigherSamples(
+    friendSamples,
+    myCompositeScore,
+  );
+  const observedRankFloor = clamp(observedHigherCount + 1, 1, courseStudentCount);
+  const rank = Math.max(statisticalRank, observedRankFloor);
+  const topPercent = clamp((rank / courseStudentCount) * 100, 0, 100);
 
   // 기말 평균 추정치의 95% 오차 절반을 합산 점수 공간으로 옮겨서 내 위치 주변의 오차 폭을 만든다.
   // 표본 수가 많아지면 SE가 줄고, 아래 ReferenceArea로 표현되는 밴드도 자연스럽게 좁아진다.
@@ -646,6 +665,8 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     myCompositeScore,
     zScore,
     topPercent,
+    statisticalRank,
+    observedHigherCount,
     rank,
     lowerRank,
     upperRank,

@@ -66,6 +66,11 @@ export default function AnalysisPage() {
               <p className="mt-2 text-base font-bold text-slate-600">
                 상위 {round(analysis.topPercent, 1)}% · {analysis.likelyGrade}등급
               </p>
+              {analysis.observedHigherCount > 0 ? (
+                <p className="mt-1 text-sm font-bold text-blue-900">
+                  표본상 나보다 높은 {analysis.observedHigherCount}명 반영
+                </p>
+              ) : null}
             </div>
             <div className="rounded-none border border-rose-100 bg-white px-3 py-2 text-right shadow-sm">
               <p className="text-xs font-bold text-rose-500">오차</p>

@@ -419,8 +419,12 @@ export default function InputPage() {
               value={analysis.isReady ? `${analysis.rank}등` : "입력 전"}
             />
             <StatTile
-              label="상위"
-              value={analysis.isReady ? `${round(analysis.topPercent, 1)}%` : "-"}
+              label="표본 상위"
+              value={
+                analysis.isReady && analysis.observedHigherCount > 0
+                  ? `${analysis.observedHigherCount}명`
+                  : "-"
+              }
               tone="green"
             />
             <StatTile

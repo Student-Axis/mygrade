@@ -25,10 +25,10 @@ export function AppFrame({
   const pathname = usePathname();
 
   return (
-    <main className="min-h-screen text-slate-900">
-      <div className="relative mx-auto min-h-screen w-full max-w-3xl bg-white/70 shadow-[0_0_0_1px_rgba(30,64,175,0.08)]">
+    <main className="min-h-dvh w-full overflow-x-hidden text-slate-900">
+      <div className="relative min-h-dvh w-full bg-white/70 shadow-[0_0_0_1px_rgba(30,64,175,0.08)] sm:mx-auto sm:max-w-3xl">
         <div className="pointer-events-none absolute inset-y-0 left-12 w-px bg-rose-200/80" />
-        <header className="sticky top-0 z-20 border-b border-blue-200/70 bg-white/90 px-4 pb-3 pt-4 backdrop-blur">
+        <header className="sticky top-0 z-20 border-b border-blue-200/70 bg-white/90 px-3 pb-3 pt-4 backdrop-blur sm:px-4">
           <div className="flex items-center justify-between gap-3">
             <Link href="/" className="flex min-w-0 items-center gap-2">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center border-b-2 border-blue-700 text-sm font-bold text-blue-800">
@@ -53,10 +53,10 @@ export function AppFrame({
           </div>
         </header>
 
-        <div className="relative px-4 pb-28 pt-4">{children}</div>
+        <div className="relative px-0 pb-28 pt-3 sm:px-4 sm:pt-4">{children}</div>
 
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-blue-200/70 bg-white/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2 shadow-[0_-10px_24px_rgba(30,64,175,0.08)] backdrop-blur">
-          <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-blue-200/70 bg-white/95 px-0 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2 shadow-[0_-10px_24px_rgba(30,64,175,0.08)] backdrop-blur sm:px-3">
+          <div className="grid w-full grid-cols-3 gap-0 sm:mx-auto sm:max-w-3xl sm:gap-2">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active =
