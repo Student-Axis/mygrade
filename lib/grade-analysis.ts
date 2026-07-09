@@ -361,10 +361,6 @@ function scoreAtRankCutoff(
   return inverseNormalDistribution(percentileBelow, average, safeSd);
 }
 
-function getGradeByRoundedRank(bands: GradeRankBand[], rank: number) {
-  return bands.find((band) => rank <= band.cutoffRank)?.grade ?? bands[bands.length - 1].grade;
-}
-
 function getRankPredictionSamples({
   myCompositeScore,
   compositeAverage,
@@ -409,22 +405,68 @@ function rankSampleQuantile(ranks: number[], probability: number) {
 function getGradeProbabilities(
   bands: GradeRankBand[],
   rankSamples: number[],
+  courseStudentCount: number,
+  smoothingWidth: number,
 ): GradeProbability[] {
-  const gradeCounts = new Map<number, number>();
+  const gradeWeights = new Map<number, number>();
 
   rankSamples.forEach((rank) => {
-    const sampledGrade = getGradeByRoundedRank(bands, rank);
+    let previousCutoffRank = 0;
 
-    gradeCounts.set(sampledGrade, (gradeCounts.get(sampledGrade) ?? 0) + 1);
+    bands.forEach((band) => {
+      const lowerBoundaryWeight = getSmoothedRankCutoffWeight(
+        rank,
+        previousCutoffRank,
+        courseStudentCount,
+        smoothingWidth,
+      );
+      const upperBoundaryWeight = getSmoothedRankCutoffWeight(
+        rank,
+        band.cutoffRank,
+        courseStudentCount,
+        smoothingWidth,
+      );
+      const bandWeight = clamp(
+        upperBoundaryWeight - lowerBoundaryWeight,
+        0,
+        1,
+      );
+
+      gradeWeights.set(band.grade, (gradeWeights.get(band.grade) ?? 0) + bandWeight);
+      previousCutoffRank = band.cutoffRank;
+    });
   });
+
+  const totalWeight = Array.from(gradeWeights.values()).reduce(
+    (sum, value) => sum + value,
+    0,
+  );
 
   return bands.map((band) => ({
     ...band,
     probability:
-      rankSamples.length > 0
-        ? ((gradeCounts.get(band.grade) ?? 0) / rankSamples.length) * 100
+      totalWeight > 0
+        ? ((gradeWeights.get(band.grade) ?? 0) / totalWeight) * 100
         : 0,
   }));
+}
+
+function getSmoothedRankCutoffWeight(
+  rank: number,
+  cutoffRank: number,
+  courseStudentCount: number,
+  smoothingWidth: number,
+) {
+  if (cutoffRank <= 0) return 0;
+  if (cutoffRank >= courseStudentCount) return 1;
+
+  const exponent = clamp(
+    (rank - cutoffRank) / Math.max(smoothingWidth, 0.1),
+    -30,
+    30,
+  );
+
+  return 1 / (1 + Math.exp(exponent));
 }
 
 function getMostLikelyGrade(probabilities: GradeProbability[]) {
@@ -627,6 +669,45 @@ function applyBayesianCurveSmoothing({
   };
 }
 
+function applyRankScoreAnchors({
+  estimate,
+  samples,
+  courseStudentCount,
+}: {
+  estimate: FinalDistributionEstimate;
+  samples: FriendSample[];
+  courseStudentCount: number;
+}): FinalDistributionEstimate {
+  if (samples.length === 0) return estimate;
+
+  const sampleWeight = getBayesianSampleWeight(samples, courseStudentCount);
+  const anchorWeight = clamp(
+    0.38 +
+      (sampleWeight / (sampleWeight + 4)) * 0.26 +
+      (1 - estimate.bayesianPriorWeight) * 0.16,
+    0.38,
+    0.82,
+  );
+  const anchoredAverage = mean(
+    samples.map(
+      (sample) =>
+        sample.finalScore -
+        rankToZScore(sample.midtermRank, courseStudentCount) * estimate.sd,
+    ),
+  );
+  const average = clamp(
+    estimate.average * (1 - anchorWeight) + anchoredAverage * anchorWeight,
+    0,
+    100,
+  );
+
+  return {
+    ...estimate,
+    average,
+    rankAdjusted: true,
+  };
+}
+
 function estimateFinalDistributionFromFriends(
   samples: FriendSample[],
   courseStudentCount: number,
@@ -641,16 +722,20 @@ function estimateFinalDistributionFromFriends(
       : Math.max(midtermSd, 10);
 
   if (samples.length < 2) {
-    return applyBayesianCurveSmoothing({
-      estimate: {
-        average: clamp(rawFinalMean, 0, 100),
-        sd: rawFinalSd,
-        rankAdjusted: false,
-      },
+    return applyRankScoreAnchors({
+      estimate: applyBayesianCurveSmoothing({
+        estimate: {
+          average: clamp(rawFinalMean, 0, 100),
+          sd: rawFinalSd,
+          rankAdjusted: false,
+        },
+        samples,
+        courseStudentCount,
+        midtermAverage,
+        midtermSd,
+      }),
       samples,
       courseStudentCount,
-      midtermAverage,
-      midtermSd,
     });
   }
 
@@ -664,16 +749,20 @@ function estimateFinalDistributionFromFriends(
     rankZScores.length;
 
   if (zVariance < 0.0001) {
-    return applyBayesianCurveSmoothing({
-      estimate: {
-        average: clamp(rawFinalMean, 0, 100),
-        sd: rawFinalSd,
-        rankAdjusted: false,
-      },
+    return applyRankScoreAnchors({
+      estimate: applyBayesianCurveSmoothing({
+        estimate: {
+          average: clamp(rawFinalMean, 0, 100),
+          sd: rawFinalSd,
+          rankAdjusted: false,
+        },
+        samples,
+        courseStudentCount,
+        midtermAverage,
+        midtermSd,
+      }),
       samples,
       courseStudentCount,
-      midtermAverage,
-      midtermSd,
     });
   }
 
@@ -689,29 +778,37 @@ function estimateFinalDistributionFromFriends(
   // 중간 등수가 높을수록 기말 점수도 높은 방향이어야 랭크 보정 모델이 의미 있다.
   // 표본이 너무 noisy해서 기울기가 음수면 단순 표본 평균/표준편차로 되돌린다.
   if (slope <= 0.5) {
-    return applyBayesianCurveSmoothing({
+    return applyRankScoreAnchors({
+      estimate: applyBayesianCurveSmoothing({
+        estimate: {
+          average: clamp(rawFinalMean, 0, 100),
+          sd: rawFinalSd,
+          rankAdjusted: false,
+        },
+        samples,
+        courseStudentCount,
+        midtermAverage,
+        midtermSd,
+      }),
+      samples,
+      courseStudentCount,
+    });
+  }
+
+  return applyRankScoreAnchors({
+    estimate: applyBayesianCurveSmoothing({
       estimate: {
-        average: clamp(rawFinalMean, 0, 100),
-        sd: rawFinalSd,
-        rankAdjusted: false,
+        average: clamp(intercept, 0, 100),
+        sd: clamp(slope, 3, 40),
+        rankAdjusted: true,
       },
       samples,
       courseStudentCount,
       midtermAverage,
       midtermSd,
-    });
-  }
-
-  return applyBayesianCurveSmoothing({
-    estimate: {
-      average: clamp(intercept, 0, 100),
-      sd: clamp(slope, 3, 40),
-      rankAdjusted: true,
-    },
+    }),
     samples,
     courseStudentCount,
-    midtermAverage,
-    midtermSd,
   });
 }
 
@@ -910,7 +1007,21 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     };
   });
 
-  const gradeProbabilities = getGradeProbabilities(gradeBands, rankSamples);
+  const gradeProbabilitySmoothingWidth = clamp(
+    Math.max(
+      1.25,
+      courseStudentCount * 0.012,
+      (rankRangeEnd - rankRangeStart) * 0.06,
+    ),
+    0.75,
+    Math.max(1, courseStudentCount * 0.06),
+  );
+  const gradeProbabilities = getGradeProbabilities(
+    gradeBands,
+    rankSamples,
+    courseStudentCount,
+    gradeProbabilitySmoothingWidth,
+  );
   const mostLikelyGrade = getMostLikelyGrade(gradeProbabilities);
   const likelyGrade = mostLikelyGrade.grade;
   const likelyGradeProbability = mostLikelyGrade.probability;
