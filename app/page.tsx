@@ -381,7 +381,13 @@ export default function InputPage() {
             />
             <StatTile
               label="보정"
-              value={analysis.rankAdjusted ? "등수 기반" : "표본 기반"}
+              value={
+                analysis.bayesianPriorWeight > 0.18
+                  ? "베이지안"
+                  : analysis.rankAdjusted
+                    ? "등수 기반"
+                    : "표본 기반"
+              }
               tone="green"
             />
           </div>
@@ -396,7 +402,7 @@ export default function InputPage() {
           <div className="mt-3 rounded-none border border-blue-200 bg-white/70 p-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <span className="text-sm font-bold text-slate-700">
-                표본 기반 신뢰도
+                범위 신뢰도
               </span>
               <span
                 className={[
@@ -415,8 +421,12 @@ export default function InputPage() {
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <StatTile
-              label="예상 등수"
-              value={analysis.isReady ? `${analysis.rank}등` : "입력 전"}
+              label="등수 범위"
+              value={
+                analysis.isReady
+                  ? `${analysis.rankRangeStart}~${analysis.rankRangeEnd}등`
+                  : "입력 전"
+              }
             />
             <StatTile
               label="표본 상위"
@@ -428,8 +438,15 @@ export default function InputPage() {
               tone="green"
             />
             <StatTile
-              label="등급"
-              value={analysis.isReady ? `${analysis.likelyGrade}등급` : "-"}
+              label="유력 등급"
+              value={
+                analysis.isReady
+                  ? `${analysis.likelyGrade}등급 ${round(
+                      analysis.likelyGradeProbability,
+                      0,
+                    )}%`
+                  : "-"
+              }
               tone="rose"
             />
           </div>

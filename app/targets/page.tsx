@@ -67,8 +67,18 @@ export default function TargetsPage() {
             onChange={(value) => updateInput("myFinalScore", clamp(value, 0, 100))}
           />
           <div className="mt-3 grid grid-cols-3 gap-2">
-            <StatTile label="예상 등급" value={`${analysis.likelyGrade}등급`} />
-            <StatTile label="예상 등수" value={`${analysis.rank}등`} tone="green" />
+            <StatTile
+              label="유력 등급"
+              value={`${analysis.likelyGrade}등급 ${round(
+                analysis.likelyGradeProbability,
+                0,
+              )}%`}
+            />
+            <StatTile
+              label="등수 범위"
+              value={`${analysis.rankRangeStart}~${analysis.rankRangeEnd}등`}
+              tone="green"
+            />
             <StatTile label="등급제" value={`${analysis.gradeScale}등급제`} tone="rose" />
           </div>
         </Panel>
@@ -82,7 +92,9 @@ export default function TargetsPage() {
               <div>
                 <p className="text-sm font-bold text-blue-900">현재 예상 위치</p>
                 <p className="text-lg font-bold text-slate-950">
-                  {analysis.likelyGrade}등급 · {currentGradeRow.status}
+                  {analysis.rankRangeStart}~{analysis.rankRangeEnd}등 ·{" "}
+                  {analysis.likelyGrade}등급 가능성{" "}
+                  {round(analysis.likelyGradeProbability, 0)}%
                 </p>
               </div>
             </div>

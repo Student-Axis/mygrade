@@ -81,6 +81,7 @@ export type GradeAnalysis = {
   averageScoreChange: number;
   estimatedDifficultyShift: number;
   rankAdjusted: boolean;
+  bayesianPriorWeight: number;
   standardError: number;
   confidence95Score: number;
   confidencePercent: number;
@@ -92,6 +93,11 @@ export type GradeAnalysis = {
   statisticalRank: number;
   observedHigherCount: number;
   rank: number;
+  rankRangeStart: number;
+  rankRangeEnd: number;
+  rankRangeConfidence: number;
+  rankRangeTopPercentStart: number;
+  rankRangeTopPercentEnd: number;
   lowerRank: number;
   upperRank: number;
   rankError: number;
@@ -100,7 +106,15 @@ export type GradeAnalysis = {
   gradeRows: GradeTargetRow[];
   gradeProbabilities: GradeProbability[];
   likelyGrade: number;
+  likelyGradeProbability: number;
   histogramBins: HistogramBin[];
+};
+
+type FinalDistributionEstimate = {
+  average: number;
+  sd: number;
+  rankAdjusted: boolean;
+  bayesianPriorWeight: number;
 };
 
 export const DEFAULT_GRADE_INPUT: GradeInput = {
@@ -349,47 +363,72 @@ function getGradeByRoundedRank(bands: GradeRankBand[], rank: number) {
   return bands.find((band) => rank <= band.cutoffRank)?.grade ?? bands[bands.length - 1].grade;
 }
 
-function getGradeProbabilities({
-  bands,
+function getRankPredictionSamples({
   myCompositeScore,
   compositeAverage,
   compositeSd,
-  compositeUncertainty,
+  scoreUncertaintySd,
   courseStudentCount,
   observedRankFloor,
 }: {
-  bands: GradeRankBand[];
   myCompositeScore: number;
   compositeAverage: number;
   compositeSd: number;
-  compositeUncertainty: number;
+  scoreUncertaintySd: number;
   courseStudentCount: number;
   observedRankFloor: number;
-}): GradeProbability[] {
-  const uncertaintySd = Math.max(compositeUncertainty / inverseNormalCdf(0.975), 0.35);
-  const sampleCount = 161;
-  const gradeCounts = new Map<number, number>();
-
-  for (let index = 0; index < sampleCount; index += 1) {
+}) {
+  const sampleCount = 401;
+  const ranks = Array.from({ length: sampleCount }, (_, index) => {
     const percentile = (index + 0.5) / sampleCount;
     const sampledScore = inverseNormalDistribution(
       percentile,
       myCompositeScore,
-      uncertaintySd,
+      scoreUncertaintySd,
     );
-    const sampledRank = Math.max(
+
+    return Math.max(
       estimateRank(sampledScore, compositeAverage, compositeSd, courseStudentCount),
       observedRankFloor,
     );
-    const sampledGrade = getGradeByRoundedRank(bands, sampledRank);
+  });
+
+  return ranks.sort((a, b) => a - b);
+}
+
+function rankSampleQuantile(ranks: number[], probability: number) {
+  if (ranks.length === 0) return 1;
+
+  const index = Math.round(clamp(probability, 0, 1) * (ranks.length - 1));
+
+  return ranks[index];
+}
+
+function getGradeProbabilities(
+  bands: GradeRankBand[],
+  rankSamples: number[],
+): GradeProbability[] {
+  const gradeCounts = new Map<number, number>();
+
+  rankSamples.forEach((rank) => {
+    const sampledGrade = getGradeByRoundedRank(bands, rank);
 
     gradeCounts.set(sampledGrade, (gradeCounts.get(sampledGrade) ?? 0) + 1);
-  }
+  });
 
   return bands.map((band) => ({
     ...band,
-    probability: ((gradeCounts.get(band.grade) ?? 0) / sampleCount) * 100,
+    probability:
+      rankSamples.length > 0
+        ? ((gradeCounts.get(band.grade) ?? 0) / rankSamples.length) * 100
+        : 0,
   }));
+}
+
+function getMostLikelyGrade(probabilities: GradeProbability[]) {
+  return probabilities.reduce((best, row) =>
+    row.probability > best.probability ? row : best,
+  );
 }
 
 function countObservedHigherSamples(samples: FriendSample[], myCompositeScore: number) {
@@ -498,6 +537,70 @@ function rankToZScore(rank: number, courseStudentCount: number) {
   return inverseNormalDistribution(percentileBelow);
 }
 
+function getBayesianSampleWeight(samples: FriendSample[], courseStudentCount: number) {
+  const buckets = getSampleRankBuckets(samples, courseStudentCount);
+  const coveredBucketCount = [buckets.top, buckets.middle, buckets.lower].filter(
+    (count) => count > 0,
+  ).length;
+
+  return samples.length + Math.max(0, coveredBucketCount - 1) * 0.75;
+}
+
+function getBayesianFinalPrior(
+  samples: FriendSample[],
+  midtermAverage: number,
+  midtermSd: number,
+) {
+  const priorChangeStrength = 4;
+  const averageScoreChange =
+    samples.length > 0
+      ? mean(samples.map((sample) => sample.finalScore - sample.midtermScore))
+      : 0;
+  const changeWeight = samples.length / (samples.length + priorChangeStrength);
+
+  return {
+    average: clamp(midtermAverage + averageScoreChange * changeWeight, 0, 100),
+    sd: clamp(midtermSd, 3, 40),
+  };
+}
+
+function applyBayesianCurveSmoothing({
+  estimate,
+  samples,
+  courseStudentCount,
+  midtermAverage,
+  midtermSd,
+}: {
+  estimate: Omit<FinalDistributionEstimate, "bayesianPriorWeight">;
+  samples: FriendSample[];
+  courseStudentCount: number;
+  midtermAverage: number;
+  midtermSd: number;
+}): FinalDistributionEstimate {
+  const priorSampleStrength = 4;
+  const sampleWeight = getBayesianSampleWeight(samples, courseStudentCount);
+  const bayesianPriorWeight =
+    samples.length === 0
+      ? 1
+      : priorSampleStrength / (priorSampleStrength + sampleWeight);
+  const sampleCurveWeight = 1 - bayesianPriorWeight;
+  const prior = getBayesianFinalPrior(samples, midtermAverage, midtermSd);
+  const average =
+    prior.average * bayesianPriorWeight + estimate.average * sampleCurveWeight;
+  const variance =
+    bayesianPriorWeight *
+      (prior.sd ** 2 + (prior.average - average) ** 2) +
+    sampleCurveWeight *
+      (estimate.sd ** 2 + (estimate.average - average) ** 2);
+
+  return {
+    average: clamp(average, 0, 100),
+    sd: clamp(Math.sqrt(variance), 3, 40),
+    rankAdjusted: estimate.rankAdjusted,
+    bayesianPriorWeight,
+  };
+}
+
 function estimateFinalDistributionFromFriends(
   samples: FriendSample[],
   courseStudentCount: number,
@@ -512,11 +615,17 @@ function estimateFinalDistributionFromFriends(
       : Math.max(midtermSd, 10);
 
   if (samples.length < 2) {
-    return {
-      average: clamp(rawFinalMean, 0, 100),
-      sd: rawFinalSd,
-      rankAdjusted: false,
-    };
+    return applyBayesianCurveSmoothing({
+      estimate: {
+        average: clamp(rawFinalMean, 0, 100),
+        sd: rawFinalSd,
+        rankAdjusted: false,
+      },
+      samples,
+      courseStudentCount,
+      midtermAverage,
+      midtermSd,
+    });
   }
 
   const rankZScores = samples.map((sample) =>
@@ -529,11 +638,17 @@ function estimateFinalDistributionFromFriends(
     rankZScores.length;
 
   if (zVariance < 0.0001) {
-    return {
-      average: clamp(rawFinalMean, 0, 100),
-      sd: rawFinalSd,
-      rankAdjusted: false,
-    };
+    return applyBayesianCurveSmoothing({
+      estimate: {
+        average: clamp(rawFinalMean, 0, 100),
+        sd: rawFinalSd,
+        rankAdjusted: false,
+      },
+      samples,
+      courseStudentCount,
+      midtermAverage,
+      midtermSd,
+    });
   }
 
   const covariance =
@@ -548,18 +663,30 @@ function estimateFinalDistributionFromFriends(
   // 중간 등수가 높을수록 기말 점수도 높은 방향이어야 랭크 보정 모델이 의미 있다.
   // 표본이 너무 noisy해서 기울기가 음수면 단순 표본 평균/표준편차로 되돌린다.
   if (slope <= 0.5) {
-    return {
-      average: clamp(rawFinalMean, 0, 100),
-      sd: rawFinalSd,
-      rankAdjusted: false,
-    };
+    return applyBayesianCurveSmoothing({
+      estimate: {
+        average: clamp(rawFinalMean, 0, 100),
+        sd: rawFinalSd,
+        rankAdjusted: false,
+      },
+      samples,
+      courseStudentCount,
+      midtermAverage,
+      midtermSd,
+    });
   }
 
-  return {
-    average: clamp(intercept, 0, 100),
-    sd: clamp(slope, 3, 40),
-    rankAdjusted: true,
-  };
+  return applyBayesianCurveSmoothing({
+    estimate: {
+      average: clamp(intercept, 0, 100),
+      sd: clamp(slope, 3, 40),
+      rankAdjusted: true,
+    },
+    samples,
+    courseStudentCount,
+    midtermAverage,
+    midtermSd,
+  });
 }
 
 export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
@@ -614,7 +741,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
 
   // 친구의 중간 등수를 z-score로 바꾼 뒤 기말 점수와 회귀시키면,
   // 표본이 상위권 친구에게 몰려 있어도 "그 친구들이 원래 어느 위치였는지"를 기준으로
-  // 기말 평균과 표준편차를 역산할 수 있다. 랭크 보정이 불안정하면 단순 표본 추정으로 후퇴한다.
+  // 기말 평균과 표준편차를 역산할 수 있다. 이후 베이지안 사전 곡선과 섞어 작은 표본의 흔들림을 줄인다.
   const estimatedFinalAverage = finalDistribution.average;
   const estimatedFinalSd = finalDistribution.sd;
   const estimatedDifficultyShift = estimatedFinalAverage - midtermAverage;
@@ -647,22 +774,42 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const rank = Math.max(statisticalRank, observedRankFloor);
   const topPercent = clamp((rank / courseStudentCount) * 100, 0, 100);
 
-  // 기말 평균 추정치의 95% 오차 절반을 합산 점수 공간으로 옮겨서 내 위치 주변의 오차 폭을 만든다.
-  // 표본 수가 많아지면 SE가 줄고, 아래 ReferenceArea로 표현되는 밴드도 자연스럽게 좁아진다.
-  const compositeUncertainty = confidence95Score / 2;
-  const lowerRank = estimateRank(
-    myCompositeScore - compositeUncertainty,
+  // 평균 추정 오차와 베이지안 사전 의존도를 함께 반영해 등수 샘플을 넓힌다.
+  // 표본이 적을수록 bayesianPriorWeight가 커지고, 그만큼 등수 범위와 등급 확률도 더 퍼진다.
+  const meanScoreUncertaintySd = se / 2;
+  const bayesianCurveUncertaintySd =
+    finalDistribution.bayesianPriorWeight * estimatedFinalSd * 0.35;
+  const rankScoreUncertaintySd = Math.max(
+    Math.sqrt(meanScoreUncertaintySd ** 2 + bayesianCurveUncertaintySd ** 2),
+    0.35,
+  );
+  const rankRangeConfidence = 90;
+  const rankRangeTail = (100 - rankRangeConfidence) / 200;
+  const rankRangeZ = inverseNormalCdf(1 - rankRangeTail);
+  const compositeUncertainty = rankScoreUncertaintySd * rankRangeZ;
+  const rankSamples = getRankPredictionSamples({
+    myCompositeScore,
     compositeAverage,
     compositeSd,
+    scoreUncertaintySd: rankScoreUncertaintySd,
     courseStudentCount,
+    observedRankFloor,
+  });
+  const rankRangeStart = rankSampleQuantile(rankSamples, rankRangeTail);
+  const rankRangeEnd = rankSampleQuantile(rankSamples, 1 - rankRangeTail);
+  const rankRangeTopPercentStart = clamp(
+    (rankRangeStart / courseStudentCount) * 100,
+    0,
+    100,
   );
-  const upperRank = estimateRank(
-    myCompositeScore + compositeUncertainty,
-    compositeAverage,
-    compositeSd,
-    courseStudentCount,
+  const rankRangeTopPercentEnd = clamp(
+    (rankRangeEnd / courseStudentCount) * 100,
+    0,
+    100,
   );
-  const rankError = Math.max(1, Math.ceil(Math.abs(lowerRank - upperRank) / 2));
+  const upperRank = rankRangeStart;
+  const lowerRank = rankRangeEnd;
+  const rankError = Math.max(1, Math.ceil((rankRangeEnd - rankRangeStart) / 2));
 
   const confidencePercent = clamp(
     18 + (sampleSize / (sampleSize + 8)) * 82 - confidence95Score * 0.45,
@@ -720,16 +867,10 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     };
   });
 
-  const gradeProbabilities = getGradeProbabilities({
-    bands: gradeBands,
-    myCompositeScore,
-    compositeAverage,
-    compositeSd,
-    compositeUncertainty,
-    courseStudentCount,
-    observedRankFloor,
-  });
-  const likelyGrade = getGradeByRoundedRank(gradeBands, rank);
+  const gradeProbabilities = getGradeProbabilities(gradeBands, rankSamples);
+  const mostLikelyGrade = getMostLikelyGrade(gradeProbabilities);
+  const likelyGrade = mostLikelyGrade.grade;
+  const likelyGradeProbability = mostLikelyGrade.probability;
 
   const histogramBins = Array.from({ length: 10 }, (_, index) => {
     const from = index * 10;
@@ -758,6 +899,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     averageScoreChange,
     estimatedDifficultyShift,
     rankAdjusted: finalDistribution.rankAdjusted,
+    bayesianPriorWeight: finalDistribution.bayesianPriorWeight,
     standardError: se,
     confidence95Score,
     confidencePercent,
@@ -769,6 +911,11 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     statisticalRank,
     observedHigherCount,
     rank,
+    rankRangeStart,
+    rankRangeEnd,
+    rankRangeConfidence,
+    rankRangeTopPercentStart,
+    rankRangeTopPercentEnd,
     lowerRank,
     upperRank,
     rankError,
@@ -777,6 +924,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     gradeRows,
     gradeProbabilities,
     likelyGrade,
+    likelyGradeProbability,
     histogramBins,
   };
 }

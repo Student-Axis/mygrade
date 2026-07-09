@@ -59,12 +59,17 @@ export default function AnalysisPage() {
         <Panel className="bg-white/80">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-bold text-blue-900">예상 최종 등수</p>
-              <p className="mt-1 text-6xl font-bold tracking-normal text-slate-950">
-                {analysis.rank}등
+              <p className="text-sm font-bold text-blue-900">예상 최종 등수 범위</p>
+              <p className="mt-1 text-4xl font-bold tracking-normal text-slate-950 sm:text-5xl">
+                {analysis.rankRangeStart}~{analysis.rankRangeEnd}등
               </p>
               <p className="mt-2 text-base font-bold text-slate-600">
-                상위 {round(analysis.topPercent, 1)}% · {analysis.likelyGrade}등급
+                상위 {round(analysis.rankRangeTopPercentStart, 1)}~
+                {round(analysis.rankRangeTopPercentEnd, 1)}% · {analysis.likelyGrade}등급{" "}
+                {round(analysis.likelyGradeProbability, 0)}%
+              </p>
+              <p className="mt-1 text-sm font-bold text-slate-500">
+                중심 추정 {analysis.rank}등
               </p>
               {analysis.observedHigherCount > 0 ? (
                 <p className="mt-1 text-sm font-bold text-blue-900">
@@ -73,8 +78,10 @@ export default function AnalysisPage() {
               ) : null}
             </div>
             <div className="rounded-none border border-rose-100 bg-white px-3 py-2 text-right shadow-sm">
-              <p className="text-xs font-bold text-rose-500">오차</p>
-              <p className="text-2xl font-bold text-rose-600">±{analysis.rankError}등</p>
+              <p className="text-xs font-bold text-rose-500">범위 확률</p>
+              <p className="text-2xl font-bold text-rose-600">
+                {analysis.rankRangeConfidence}%
+              </p>
             </div>
           </div>
 
@@ -99,7 +106,7 @@ export default function AnalysisPage() {
 
         <Panel>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-950">최종 점수 분위</h2>
+            <h2 className="text-base font-bold text-slate-950">베이지안 점수 분위</h2>
             <span className="text-xs font-bold text-slate-400">
               내 합산 {round(analysis.myCompositeScore, 1)}점
             </span>
@@ -167,7 +174,7 @@ export default function AnalysisPage() {
         <Panel>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-950">등급 확률</h2>
-            <span className="text-xs font-bold text-slate-400">반올림 컷</span>
+            <span className="text-xs font-bold text-slate-400">베이지안 범위</span>
           </div>
           <div className="grid gap-2">
             {analysis.gradeProbabilities.map((row) => (
@@ -212,6 +219,11 @@ export default function AnalysisPage() {
               analysis.averageScoreChange,
               1,
             )}점`}
+            tone="green"
+          />
+          <StatTile
+            label="베이지안 보정"
+            value={`${Math.round(analysis.bayesianPriorWeight * 100)}%`}
             tone="green"
           />
         </div>
