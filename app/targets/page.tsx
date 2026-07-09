@@ -101,7 +101,7 @@ export default function TargetsPage() {
                   <div>
                     <p className="text-lg font-bold text-slate-950">{row.grade}등급</p>
                     <p className="mt-1 text-sm font-bold text-slate-500">
-                      누적 상위 {row.cumulativeTopPercent}%
+                      누적 상위 {row.cumulativeTopPercent}% · {row.cutoffRank}등까지
                     </p>
                   </div>
                   <span

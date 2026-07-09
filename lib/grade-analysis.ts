@@ -25,12 +25,23 @@ export type GradeBoundary = {
   cumulativeTopPercent: number;
 };
 
+export type GradeRankBand = GradeBoundary & {
+  fromRank: number;
+  cutoffRank: number;
+};
+
+export type GradeProbability = GradeRankBand & {
+  probability: number;
+};
+
 export type DistributionPoint = {
   score: number;
   density: number;
 };
 
 export type GradeTargetRow = GradeBoundary & {
+  fromRank: number;
+  cutoffRank: number;
   cutoffCompositeScore: number;
   requiredFinalScore: number;
   status: "현재 예상 충족" | "추가 필요" | "어려움" | "도달 가능";
@@ -87,6 +98,7 @@ export type GradeAnalysis = {
   distribution: DistributionPoint[];
   compositeUncertainty: number;
   gradeRows: GradeTargetRow[];
+  gradeProbabilities: GradeProbability[];
   likelyGrade: number;
   histogramBins: HistogramBin[];
 };
@@ -125,6 +137,30 @@ export const FIVE_GRADE_BOUNDARIES: GradeBoundary[] = [
 
 export function getGradeBoundaries(gradeScale: GradeScale) {
   return gradeScale === "5" ? FIVE_GRADE_BOUNDARIES : NINE_GRADE_BOUNDARIES;
+}
+
+function getRoundedGradeBands(
+  boundaries: GradeBoundary[],
+  courseStudentCount: number,
+): GradeRankBand[] {
+  let previousCutoffRank = 0;
+
+  return boundaries.map((boundary) => {
+    const rawCutoffRank =
+      boundary.cumulativeTopPercent === 100
+        ? courseStudentCount
+        : Math.round((courseStudentCount * boundary.cumulativeTopPercent) / 100);
+    const cutoffRank = clamp(rawCutoffRank, previousCutoffRank, courseStudentCount);
+    const band = {
+      ...boundary,
+      fromRank: Math.min(previousCutoffRank + 1, courseStudentCount),
+      cutoffRank,
+    };
+
+    previousCutoffRank = cutoffRank;
+
+    return band;
+  });
 }
 
 export function clamp(value: number, min: number, max: number) {
@@ -302,6 +338,105 @@ function estimateRank(score: number, average: number, sd: number, courseStudentC
   return clamp(Math.ceil(safeTotal * topRatio), 1, safeTotal);
 }
 
+function scoreAtRankCutoff(
+  rank: number,
+  average: number,
+  sd: number,
+  courseStudentCount: number,
+) {
+  const topRatio = clamp(rank / courseStudentCount, 0.0001, 0.9999);
+  const percentileBelow = 1 - topRatio;
+
+  return average + inverseNormalCdf(percentileBelow) * Math.max(sd, 0.1);
+}
+
+function getGradeByRoundedRank(bands: GradeRankBand[], rank: number) {
+  return bands.find((band) => rank <= band.cutoffRank)?.grade ?? bands[bands.length - 1].grade;
+}
+
+function getGradeProbabilities({
+  bands,
+  myCompositeScore,
+  compositeAverage,
+  compositeSd,
+  compositeUncertainty,
+  courseStudentCount,
+  observedRankFloor,
+}: {
+  bands: GradeRankBand[];
+  myCompositeScore: number;
+  compositeAverage: number;
+  compositeSd: number;
+  compositeUncertainty: number;
+  courseStudentCount: number;
+  observedRankFloor: number;
+}): GradeProbability[] {
+  const uncertaintySd = Math.max(compositeUncertainty / 1.96, 0.35);
+
+  const rawProbabilities = bands.map((band, index) => {
+    const previousCutoffRank = index === 0 ? 0 : bands[index - 1].cutoffRank;
+
+    if (band.cutoffRank < observedRankFloor || band.cutoffRank < band.fromRank) {
+      return {
+        ...band,
+        probability: 0,
+      };
+    }
+
+    const lowerScore =
+      band.cutoffRank >= courseStudentCount
+        ? Number.NEGATIVE_INFINITY
+        : scoreAtRankCutoff(
+            band.cutoffRank,
+            compositeAverage,
+            compositeSd,
+            courseStudentCount,
+          );
+    const upperScore =
+      previousCutoffRank <= 0
+        ? Number.POSITIVE_INFINITY
+        : scoreAtRankCutoff(
+            previousCutoffRank,
+            compositeAverage,
+            compositeSd,
+            courseStudentCount,
+          );
+    const lowerProbability = Number.isFinite(lowerScore)
+      ? normalCdf((lowerScore - myCompositeScore) / uncertaintySd)
+      : 0;
+    const upperProbability = Number.isFinite(upperScore)
+      ? normalCdf((upperScore - myCompositeScore) / uncertaintySd)
+      : 1;
+
+    return {
+      ...band,
+      probability: Math.max(0, upperProbability - lowerProbability),
+    };
+  });
+  const totalProbability = rawProbabilities.reduce(
+    (sum, band) => sum + band.probability,
+    0,
+  );
+
+  if (totalProbability <= 0) {
+    const likelyBand =
+      rawProbabilities.find(
+        (band) =>
+          observedRankFloor >= band.fromRank && observedRankFloor <= band.cutoffRank,
+      ) ?? rawProbabilities[rawProbabilities.length - 1];
+
+    return rawProbabilities.map((band) => ({
+      ...band,
+      probability: band.grade === likelyBand.grade ? 100 : 0,
+    }));
+  }
+
+  return rawProbabilities.map((band) => ({
+    ...band,
+    probability: (band.probability / totalProbability) * 100,
+  }));
+}
+
 function countObservedHigherSamples(samples: FriendSample[], myCompositeScore: number) {
   // 친구 표본은 실제로 관측된 학생들이다.
   // 정규분포 모델이 내 등수를 너무 좋게 예측해도, 표본 안에 나보다 합산점수가 높은 학생이 있으면
@@ -476,6 +611,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const gradeScale = input.gradeScale;
   const gradeBoundaries = getGradeBoundaries(gradeScale);
   const courseStudentCount = Math.max(fallbackNumber(input.courseStudentCount, 1), 1);
+  const gradeBands = getRoundedGradeBands(gradeBoundaries, courseStudentCount);
   const friendSamples = sanitizeFriendSamples(input.friendSamples, courseStudentCount);
   const sampleScores = sanitizeScores(friendSamples.map((sample) => sample.finalScore));
   const sampleSize = friendSamples.length;
@@ -595,7 +731,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const conservativeCompositeAverage =
     (midtermAverage + clamp(estimatedFinalAverage + confidence95Score, 0, 100)) / 2;
 
-  const gradeRows = gradeBoundaries.map((boundary) => {
+  const gradeRows = gradeBands.map((boundary) => {
     if (boundary.cumulativeTopPercent === 100) {
       return {
         ...boundary,
@@ -626,9 +762,16 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     };
   });
 
-  const likelyGrade =
-    gradeBoundaries.find((boundary) => topPercent <= boundary.cumulativeTopPercent)
-      ?.grade ?? gradeBoundaries[gradeBoundaries.length - 1].grade;
+  const gradeProbabilities = getGradeProbabilities({
+    bands: gradeBands,
+    myCompositeScore,
+    compositeAverage,
+    compositeSd,
+    compositeUncertainty,
+    courseStudentCount,
+    observedRankFloor,
+  });
+  const likelyGrade = getGradeByRoundedRank(gradeBands, rank);
 
   const histogramBins = Array.from({ length: 10 }, (_, index) => {
     const from = index * 10;
@@ -674,6 +817,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     distribution,
     compositeUncertainty,
     gradeRows,
+    gradeProbabilities,
     likelyGrade,
     histogramBins,
   };

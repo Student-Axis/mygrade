@@ -22,7 +22,7 @@ import {
   StatTile,
   getConfidenceTextClass,
 } from "@/components/ui";
-import { round } from "@/lib/grade-analysis";
+import { clamp, round } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 export default function AnalysisPage() {
@@ -161,6 +161,36 @@ export default function AnalysisPage() {
                 />
               </LineChart>
             </ResponsiveContainer>
+          </div>
+        </Panel>
+
+        <Panel>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-950">등급 확률</h2>
+            <span className="text-xs font-bold text-slate-400">반올림 컷</span>
+          </div>
+          <div className="grid gap-2">
+            {analysis.gradeProbabilities.map((row) => (
+              <div key={row.grade} className="grid gap-1.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-bold text-slate-800">
+                    {row.grade}등급
+                  </span>
+                  <span className="text-sm font-bold text-blue-900">
+                    {round(row.probability, 1)}%
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-none bg-white">
+                  <div
+                    className="h-full rounded-none bg-blue-900"
+                    style={{ width: `${clamp(row.probability, 0, 100)}%` }}
+                  />
+                </div>
+                <p className="text-xs font-bold text-slate-400">
+                  {row.fromRank}등~{row.cutoffRank}등
+                </p>
+              </div>
+            ))}
           </div>
         </Panel>
 
