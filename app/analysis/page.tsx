@@ -99,7 +99,7 @@ export default function AnalysisPage() {
 
         <Panel>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-950">최종 점수 분포</h2>
+            <h2 className="text-base font-bold text-slate-950">최종 점수 분위</h2>
             <span className="text-xs font-bold text-slate-400">
               내 합산 {round(analysis.myCompositeScore, 1)}점
             </span>
@@ -119,7 +119,7 @@ export default function AnalysisPage() {
                   tickLine={false}
                   axisLine={{ stroke: "#bfdbfe" }}
                 />
-                <YAxis hide domain={[0, "dataMax"]} />
+                <YAxis hide domain={[0, 100]} />
                 <Tooltip
                   cursor={{ stroke: "#93c5fd" }}
                   contentStyle={{
@@ -129,7 +129,7 @@ export default function AnalysisPage() {
                     color: "#0f172a",
                     boxShadow: "0 8px 24px rgba(14,165,233,0.12)",
                   }}
-                  formatter={(value) => [round(Number(value ?? 0), 4), "밀도"]}
+                  formatter={(value) => [`하위 ${round(Number(value ?? 0), 1)}%`, "분위"]}
                   labelFormatter={(label) => `합산 ${round(Number(label), 1)}점`}
                 />
                 <ReferenceArea
@@ -153,7 +153,7 @@ export default function AnalysisPage() {
                 />
                 <Line
                   type="monotone"
-                  dataKey="density"
+                  dataKey="percentile"
                   stroke="#1d4ed8"
                   strokeWidth={3}
                   dot={false}

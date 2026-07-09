@@ -36,7 +36,7 @@ export type GradeProbability = GradeRankBand & {
 
 export type DistributionPoint = {
   score: number;
-  density: number;
+  percentile: number;
 };
 
 export type GradeTargetRow = GradeBoundary & {
@@ -239,33 +239,6 @@ function fallbackNumber(value: NumericInput, fallback: number) {
   return toNumberOrNull(value) ?? fallback;
 }
 
-function erf(value: number) {
-  // 정규분포 CDF 계산에 필요한 error function이다.
-  // 브라우저 표준 API에는 erf가 없어서 Abramowitz and Stegun 근사식을 직접 구현했다.
-  const sign = value < 0 ? -1 : 1;
-  const x = Math.abs(value);
-  const a1 = 0.254829592;
-  const a2 = -0.284496736;
-  const a3 = 1.421413741;
-  const a4 = -1.453152027;
-  const a5 = 1.061405429;
-  const p = 0.3275911;
-  const t = 1 / (1 + p * x);
-  const y =
-    1 -
-    (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) *
-      t *
-      Math.exp(-x * x));
-
-  return sign * y;
-}
-
-export function normalCdf(z: number) {
-  // CDF는 특정 z-score 이하에 전체 학생이 얼마나 누적되어 있는지를 뜻한다.
-  // 내 위에 있는 학생 비율은 1 - CDF(z)이므로, 이것을 과목 수강자 수에 곱해 예상 등수를 만든다.
-  return 0.5 * (1 + erf(z / Math.SQRT2));
-}
-
 export function inverseNormalCdf(probability: number) {
   // 등급 누적 퍼센트에서 필요한 z-score를 역산하기 위한 Peter J. Acklam 근사식이다.
   // 예를 들어 1등급은 상위 4%이므로, 아래쪽 누적확률 96%에 해당하는 z 값을 찾는다.
@@ -322,20 +295,40 @@ export function inverseNormalCdf(probability: number) {
   );
 }
 
-function normalDensity(x: number, average: number, sd: number) {
-  const safeSd = Math.max(sd, 0.1);
-  const z = (x - average) / safeSd;
+export function inverseNormalDistribution(
+  probability: number,
+  average = 0,
+  standardDeviation = 1,
+) {
+  // 표준정규분포 분위수 z를 일반 정규분포 X = mu + z * sigma 로 변환한다.
+  // probability는 0~1 사이 누적확률이며, 0.5를 넣으면 평균값이 반환된다.
+  if (standardDeviation <= 0 || !Number.isFinite(standardDeviation)) {
+    return Number.NaN;
+  }
 
-  return Math.exp(-0.5 * z * z) / (safeSd * Math.sqrt(2 * Math.PI));
+  return average + inverseNormalCdf(probability) * standardDeviation;
 }
 
 function estimateRank(score: number, average: number, sd: number, courseStudentCount: number) {
-  const safeTotal = Math.max(courseStudentCount, 1);
-  const safeSd = Math.max(sd, 0.1);
-  const percentileBelow = normalCdf((score - average) / safeSd);
-  const topRatio = clamp(1 - percentileBelow, 0, 1);
+  const safeTotal = Math.max(Math.round(courseStudentCount), 1);
 
-  return clamp(Math.ceil(safeTotal * topRatio), 1, safeTotal);
+  if (!Number.isFinite(score)) return safeTotal;
+
+  let low = 1;
+  let high = safeTotal;
+
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const cutoffScore = scoreAtRankCutoff(mid, average, sd, safeTotal);
+
+    if (score >= cutoffScore) {
+      high = mid;
+    } else {
+      low = mid + 1;
+    }
+  }
+
+  return clamp(low, 1, safeTotal);
 }
 
 function scoreAtRankCutoff(
@@ -344,10 +337,12 @@ function scoreAtRankCutoff(
   sd: number,
   courseStudentCount: number,
 ) {
-  const topRatio = clamp(rank / courseStudentCount, 0.0001, 0.9999);
+  const safeTotal = Math.max(Math.round(courseStudentCount), 1);
+  const safeSd = Math.max(sd, 0.1);
+  const topRatio = clamp(rank / safeTotal, 0.0001, 0.9999);
   const percentileBelow = 1 - topRatio;
 
-  return average + inverseNormalCdf(percentileBelow) * Math.max(sd, 0.1);
+  return inverseNormalDistribution(percentileBelow, average, safeSd);
 }
 
 function getGradeByRoundedRank(bands: GradeRankBand[], rank: number) {
@@ -371,75 +366,35 @@ function getGradeProbabilities({
   courseStudentCount: number;
   observedRankFloor: number;
 }): GradeProbability[] {
-  const uncertaintySd = Math.max(compositeUncertainty / 1.96, 0.35);
+  const uncertaintySd = Math.max(compositeUncertainty / inverseNormalCdf(0.975), 0.35);
+  const sampleCount = 161;
+  const gradeCounts = new Map<number, number>();
 
-  const rawProbabilities = bands.map((band, index) => {
-    const previousCutoffRank = index === 0 ? 0 : bands[index - 1].cutoffRank;
+  for (let index = 0; index < sampleCount; index += 1) {
+    const percentile = (index + 0.5) / sampleCount;
+    const sampledScore = inverseNormalDistribution(
+      percentile,
+      myCompositeScore,
+      uncertaintySd,
+    );
+    const sampledRank = Math.max(
+      estimateRank(sampledScore, compositeAverage, compositeSd, courseStudentCount),
+      observedRankFloor,
+    );
+    const sampledGrade = getGradeByRoundedRank(bands, sampledRank);
 
-    if (band.cutoffRank < observedRankFloor || band.cutoffRank < band.fromRank) {
-      return {
-        ...band,
-        probability: 0,
-      };
-    }
-
-    const lowerScore =
-      band.cutoffRank >= courseStudentCount
-        ? Number.NEGATIVE_INFINITY
-        : scoreAtRankCutoff(
-            band.cutoffRank,
-            compositeAverage,
-            compositeSd,
-            courseStudentCount,
-          );
-    const upperScore =
-      previousCutoffRank <= 0
-        ? Number.POSITIVE_INFINITY
-        : scoreAtRankCutoff(
-            previousCutoffRank,
-            compositeAverage,
-            compositeSd,
-            courseStudentCount,
-          );
-    const lowerProbability = Number.isFinite(lowerScore)
-      ? normalCdf((lowerScore - myCompositeScore) / uncertaintySd)
-      : 0;
-    const upperProbability = Number.isFinite(upperScore)
-      ? normalCdf((upperScore - myCompositeScore) / uncertaintySd)
-      : 1;
-
-    return {
-      ...band,
-      probability: Math.max(0, upperProbability - lowerProbability),
-    };
-  });
-  const totalProbability = rawProbabilities.reduce(
-    (sum, band) => sum + band.probability,
-    0,
-  );
-
-  if (totalProbability <= 0) {
-    const likelyBand =
-      rawProbabilities.find(
-        (band) =>
-          observedRankFloor >= band.fromRank && observedRankFloor <= band.cutoffRank,
-      ) ?? rawProbabilities[rawProbabilities.length - 1];
-
-    return rawProbabilities.map((band) => ({
-      ...band,
-      probability: band.grade === likelyBand.grade ? 100 : 0,
-    }));
+    gradeCounts.set(sampledGrade, (gradeCounts.get(sampledGrade) ?? 0) + 1);
   }
 
-  return rawProbabilities.map((band) => ({
+  return bands.map((band) => ({
     ...band,
-    probability: (band.probability / totalProbability) * 100,
+    probability: ((gradeCounts.get(band.grade) ?? 0) / sampleCount) * 100,
   }));
 }
 
 function countObservedHigherSamples(samples: FriendSample[], myCompositeScore: number) {
   // 친구 표본은 실제로 관측된 학생들이다.
-  // 정규분포 모델이 내 등수를 너무 좋게 예측해도, 표본 안에 나보다 합산점수가 높은 학생이 있으면
+  // 분위수 모델이 내 등수를 너무 좋게 예측해도, 표본 안에 나보다 합산점수가 높은 학생이 있으면
   // 내 등수는 최소 "그 학생 수 + 1"로 내려가야 한다. 이는 통계 추정보다 강한 관측 하한이다.
   return samples.filter((sample) => {
     const friendCompositeScore = (sample.midtermScore + sample.finalScore) / 2;
@@ -540,7 +495,7 @@ function rankToZScore(rank: number, courseStudentCount: number) {
   const topRatio = clamp((rank - 0.5) / courseStudentCount, 0.0001, 0.9999);
   const percentileBelow = 1 - topRatio;
 
-  return inverseNormalCdf(percentileBelow);
+  return inverseNormalDistribution(percentileBelow);
 }
 
 function estimateFinalDistributionFromFriends(
@@ -665,9 +620,10 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const estimatedDifficultyShift = estimatedFinalAverage - midtermAverage;
   const se = standardError(estimatedFinalSd, Math.max(sampleSize, 1));
 
-  // 95% 신뢰구간은 정규근사에서 평균 ± 1.96 * SE로 잡는다.
+  // 95% 신뢰구간은 inverse normal의 97.5% 분위수 z로 잡는다.
   // 이 값이 작아질수록 "친구 표본으로 추정한 기말 평균"에 대한 불확실성이 작아진다.
-  const confidence95Score = 1.96 * se;
+  const confidenceZ95 = inverseNormalCdf(0.975);
+  const confidence95Score = confidenceZ95 * se;
 
   // 중간과 기말 반영비가 같다고 단순 가정한다.
   // 합산 평균은 두 평균의 산술평균이고, 독립 시험이라 보면
@@ -714,14 +670,13 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     96,
   );
 
-  const minScore = Math.max(0, Math.floor(compositeAverage - compositeSd * 3.4));
-  const maxScore = Math.min(100, Math.ceil(compositeAverage + compositeSd * 3.4));
   const distribution: DistributionPoint[] = Array.from({ length: 120 }, (_, index) => {
-    const score = minScore + ((maxScore - minScore) / 119) * index;
+    const percentile = (index + 0.5) / 120;
+    const score = inverseNormalDistribution(percentile, compositeAverage, compositeSd);
 
     return {
-      score: round(score, 2),
-      density: normalDensity(score, compositeAverage, compositeSd),
+      score: round(clamp(score, 0, 100), 2),
+      percentile: round(percentile * 100, 2),
     };
   });
 
@@ -742,8 +697,11 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     }
 
     const percentileBelowCutoff = 1 - boundary.cumulativeTopPercent / 100;
-    const cutoffZ = inverseNormalCdf(percentileBelowCutoff);
-    const cutoffCompositeScore = conservativeCompositeAverage + cutoffZ * compositeSd;
+    const cutoffCompositeScore = inverseNormalDistribution(
+      percentileBelowCutoff,
+      conservativeCompositeAverage,
+      compositeSd,
+    );
 
     // 합산점수 = (내 중간 + 내 기말) / 2 이므로
     // 필요한 기말 = 2 * 목표 합산점수 - 내 중간점수 로 직접 역산할 수 있다.
