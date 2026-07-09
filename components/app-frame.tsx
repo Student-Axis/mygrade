@@ -53,10 +53,10 @@ export function AppFrame({
           </div>
         </header>
 
-        <div className="relative px-0 pb-28 pt-3 sm:px-4 sm:pt-4">{children}</div>
+        <div className="relative px-0 pb-36 pt-3 sm:px-4 sm:pt-4">{children}</div>
 
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-blue-200/70 bg-white/95 px-0 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2 shadow-[0_-10px_24px_rgba(30,64,175,0.08)] backdrop-blur sm:px-3">
-          <div className="grid w-full grid-cols-3 gap-0 sm:mx-auto sm:max-w-3xl sm:gap-2">
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-blue-200 bg-white px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2.5 shadow-[0_-14px_30px_rgba(30,64,175,0.18)]">
+          <div className="grid w-full grid-cols-3 gap-2 sm:mx-auto sm:max-w-3xl">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active =
@@ -67,14 +67,14 @@ export function AppFrame({
                   key={tab.href}
                   href={tab.href}
                   className={[
-                    "flex h-12 items-center justify-center gap-2 border-b-2 text-sm font-bold transition",
+                    "flex h-14 flex-col items-center justify-center gap-1 border-2 text-xs font-bold shadow-sm transition sm:flex-row sm:gap-2 sm:text-sm",
                     active
-                      ? "border-blue-700 bg-blue-50 text-blue-900"
-                      : "border-transparent text-slate-500 hover:bg-blue-50/70 hover:text-blue-800",
+                      ? "border-blue-900 bg-blue-900 text-white shadow-[0_8px_18px_rgba(30,64,175,0.24)]"
+                      : "border-blue-200 bg-blue-50 text-blue-900 hover:border-blue-400 hover:bg-white",
                   ].join(" ")}
                 >
-                  <Icon className="h-4 w-4" />
-                  {tab.label}
+                  <Icon className="h-5 w-5" />
+                  <span>{tab.label}</span>
                 </Link>
               );
             })}

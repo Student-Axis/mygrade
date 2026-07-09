@@ -103,6 +103,8 @@ export type GradeAnalysis = {
   rankError: number;
   distribution: DistributionPoint[];
   compositeUncertainty: number;
+  compositeUncertaintyLower: number;
+  compositeUncertaintyUpper: number;
   gradeRows: GradeTargetRow[];
   gradeProbabilities: GradeProbability[];
   likelyGrade: number;
@@ -368,6 +370,7 @@ function getRankPredictionSamples({
   compositeAverage,
   compositeSd,
   scoreUncertaintySd,
+  downsideScale,
   courseStudentCount,
   observedRankFloor,
 }: {
@@ -375,17 +378,16 @@ function getRankPredictionSamples({
   compositeAverage: number;
   compositeSd: number;
   scoreUncertaintySd: number;
+  downsideScale: number;
   courseStudentCount: number;
   observedRankFloor: number;
 }) {
   const sampleCount = 401;
   const ranks = Array.from({ length: sampleCount }, (_, index) => {
     const percentile = (index + 0.5) / sampleCount;
-    const sampledScore = inverseNormalDistribution(
-      percentile,
-      myCompositeScore,
-      scoreUncertaintySd,
-    );
+    const zScore = inverseNormalCdf(percentile);
+    const adjustedZScore = zScore < 0 ? zScore * downsideScale : zScore;
+    const sampledScore = myCompositeScore + adjustedZScore * scoreUncertaintySd;
 
     return Math.max(
       estimateRank(sampledScore, compositeAverage, compositeSd, courseStudentCount),
@@ -487,6 +489,30 @@ function getSampleBiasWarning(
   }
 
   return null;
+}
+
+function getDownsideRankExpansionScale({
+  buckets,
+  sampleSize,
+  bayesianPriorWeight,
+}: {
+  buckets: SampleRankBuckets;
+  sampleSize: number;
+  bayesianPriorWeight: number;
+}) {
+  if (sampleSize <= 0) return 1.7;
+
+  const topRatio = buckets.top / sampleSize;
+  const lowerRatio = buckets.lower / sampleSize;
+  const missingLowerPenalty = clamp(0.36 - lowerRatio, 0, 0.36) * 1.1;
+  const topHeavyPenalty = Math.max(0, topRatio - 0.45) * 0.75;
+  const uncertaintyPenalty = bayesianPriorWeight * 0.45;
+
+  return clamp(
+    1.08 + missingLowerPenalty + topHeavyPenalty + uncertaintyPenalty,
+    1.12,
+    2,
+  );
 }
 
 function getSampleConsistencyWarnings(
@@ -783,20 +809,37 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     Math.sqrt(meanScoreUncertaintySd ** 2 + bayesianCurveUncertaintySd ** 2),
     0.35,
   );
-  const rankRangeConfidence = 90;
-  const rankRangeTail = (100 - rankRangeConfidence) / 200;
-  const rankRangeZ = inverseNormalCdf(1 - rankRangeTail);
-  const compositeUncertainty = rankScoreUncertaintySd * rankRangeZ;
+  const downsideRankExpansionScale = getDownsideRankExpansionScale({
+    buckets: sampleRankBuckets,
+    sampleSize,
+    bayesianPriorWeight: finalDistribution.bayesianPriorWeight,
+  });
+  const rankRangeGoodTail = 0.05;
+  const rankRangeBadTail = 0.03;
+  const rankRangeConfidence = Math.round(
+    (1 - rankRangeGoodTail - rankRangeBadTail) * 100,
+  );
+  const compositeUncertaintyUpper =
+    rankScoreUncertaintySd * inverseNormalCdf(1 - rankRangeGoodTail);
+  const compositeUncertaintyLower =
+    rankScoreUncertaintySd *
+    Math.abs(inverseNormalCdf(rankRangeBadTail)) *
+    downsideRankExpansionScale;
+  const compositeUncertainty = Math.max(
+    compositeUncertaintyLower,
+    compositeUncertaintyUpper,
+  );
   const rankSamples = getRankPredictionSamples({
     myCompositeScore,
     compositeAverage,
     compositeSd,
     scoreUncertaintySd: rankScoreUncertaintySd,
+    downsideScale: downsideRankExpansionScale,
     courseStudentCount,
     observedRankFloor,
   });
-  const rankRangeStart = rankSampleQuantile(rankSamples, rankRangeTail);
-  const rankRangeEnd = rankSampleQuantile(rankSamples, 1 - rankRangeTail);
+  const rankRangeStart = rankSampleQuantile(rankSamples, rankRangeGoodTail);
+  const rankRangeEnd = rankSampleQuantile(rankSamples, 1 - rankRangeBadTail);
   const rankRangeTopPercentStart = clamp(
     (rankRangeStart / courseStudentCount) * 100,
     0,
@@ -921,6 +964,8 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     rankError,
     distribution,
     compositeUncertainty,
+    compositeUncertaintyLower,
+    compositeUncertaintyUpper,
     gradeRows,
     gradeProbabilities,
     likelyGrade,

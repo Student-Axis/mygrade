@@ -140,8 +140,14 @@ export default function AnalysisPage() {
                   labelFormatter={(label) => `합산 ${round(Number(label), 1)}점`}
                 />
                 <ReferenceArea
-                  x1={round(analysis.myCompositeScore - analysis.compositeUncertainty, 2)}
-                  x2={round(analysis.myCompositeScore + analysis.compositeUncertainty, 2)}
+                  x1={round(
+                    analysis.myCompositeScore - analysis.compositeUncertaintyLower,
+                    2,
+                  )}
+                  x2={round(
+                    analysis.myCompositeScore + analysis.compositeUncertaintyUpper,
+                    2,
+                  )}
                   strokeOpacity={0}
                   fill="#fb7185"
                   fillOpacity={0.14}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import { PwaRegister } from "@/components/pwa-register";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,10 +16,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   applicationName: "내등급",
-  title: "내등급 | MyGrade",
+  title: "내등급",
   description: "중간고사와 표본 기말 점수로 최종 내신 등급을 예측합니다.",
   manifest: "/manifest.webmanifest",
+  verification: {
+    google: "I4p7T-aRxJgG_3LOCN-C9zGEWRFyRsIDuCPwt6whCo4",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

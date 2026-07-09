@@ -1,5 +1,5 @@
 {
-  "name": "내등급 | MyGrade",
+  "name": "내등급",
   "short_name": "내등급",
   "description": "중간고사와 표본 기말 점수로 최종 내신 등급을 예측합니다.",
   "start_url": "/",
