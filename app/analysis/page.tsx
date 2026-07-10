@@ -121,7 +121,7 @@ export default function AnalysisPage() {
                 <XAxis
                   dataKey="score"
                   type="number"
-                  domain={["dataMin", "dataMax"]}
+                  domain={[0, 100]}
                   tick={{ fill: "#64748b", fontSize: 11, fontWeight: 700 }}
                   tickLine={false}
                   axisLine={{ stroke: "#bfdbfe" }}

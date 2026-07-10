@@ -164,7 +164,7 @@ export const PREDICTION_MODEL_OPTIONS: Array<{
   label: string;
   shortLabel: string;
 }> = [
-  { value: "rankBayesian", label: "등수 베이지안", shortLabel: "등수" },
+  { value: "rankBayesian", label: "등수+점수 베이지안", shortLabel: "등수+점수" },
   { value: "scoreBayesian", label: "점수만", shortLabel: "점수" },
   { value: "easyExam", label: "쉬운 시험", shortLabel: "쉬움" },
   { value: "hardExam", label: "어려운 시험", shortLabel: "어려움" },
