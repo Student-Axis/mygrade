@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "twa:debug": "cd android && ./gradlew :app:assembleDebug",
-    "twa:release": "cd android && ./gradlew :app:assembleRelease"
+    "twa:release": "cd android && ./gradlew :app:assembleRelease",
+    "twa:bundle": "cd android && ./gradlew :app:bundleRelease"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

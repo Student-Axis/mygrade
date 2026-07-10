@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "app.mygrade.twa",
       "sha256_cert_fingerprints": [
-        "50:BE:03:B5:9A:BA:4C:4F:71:00:2D:49:8C:95:18:23:E8:5D:AC:97:2A:16:6B:54:36:93:79:CB:5E:BD:5A:7E"
+        "50:BE:03:B5:9A:BA:4C:4F:71:00:2D:49:8C:95:18:23:E8:5D:AC:97:2A:16:6B:54:36:93:79:CB:5E:BD:5A:7E",
+        "BA:8D:0A:08:E8:E2:72:F8:24:45:69:73:9E:84:8D:37:CD:42:EF:42:2C:EC:55:F0:14:2F:30:CF:6E:41:04:09"
       ]
     }
   }
