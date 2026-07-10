@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="내등급 앱 아이콘">
+  <rect width="512" height="512" rx="112" fill="#1d4ed8"/>
+  <rect x="78" y="94" width="356" height="324" rx="48" fill="#eff6ff"/>
+  <rect x="108" y="126" width="296" height="264" rx="28" fill="#ffffff"/>
+  <path d="M142 174h228M142 338h228" stroke="#bfdbfe" stroke-width="18" stroke-linecap="round"/>
+  <path d="M146 264l54-58 48 50 64-92 58 122" fill="none" stroke="#be123c" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="200" cy="206" r="14" fill="#be123c"/>
+  <circle cx="248" cy="256" r="14" fill="#be123c"/>
+  <circle cx="312" cy="164" r="14" fill="#be123c"/>
+  <circle cx="370" cy="286" r="14" fill="#be123c"/>
+  <text x="166" y="334" font-family="Arial, Helvetica, sans-serif" font-size="100" font-weight="800" fill="#1e3a8a">A+</text>
+</svg>

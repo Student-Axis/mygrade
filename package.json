@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "twa:icons": "node scripts/generate-twa-icons.mjs",
     "twa:debug": "cd android && ./gradlew :app:assembleDebug",
     "twa:release": "cd android && ./gradlew :app:assembleRelease",
     "twa:bundle": "cd android && ./gradlew :app:bundleRelease"
