@@ -4,8 +4,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import {
+  DIFFICULTY_MODEL_OPTIONS,
   PREDICTION_MODEL_OPTIONS,
   clamp,
+  type DifficultyModel,
   type GradeScale,
   type NumericInput,
   type PredictionModel,
@@ -224,6 +226,41 @@ export function PredictionModelSwitch({
               onClick={() => onChange(option.value)}
               className={[
                 "min-h-10 px-1.5 text-sm font-bold leading-tight tracking-normal transition",
+                active
+                  ? "bg-blue-900 text-white shadow-sm"
+                  : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
+              ].join(" ")}
+            >
+              {option.shortLabel}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function DifficultyModelSwitch({
+  value,
+  onChange,
+}: {
+  value: DifficultyModel;
+  onChange: (value: DifficultyModel) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-bold text-slate-700">시험 가정</span>
+      <div className="grid min-h-12 grid-cols-3 border border-blue-200 bg-white/70 p-1">
+        {DIFFICULTY_MODEL_OPTIONS.map((option) => {
+          const active = value === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onChange(option.value)}
+              className={[
+                "min-h-10 px-1 text-sm font-bold leading-tight tracking-normal transition",
                 active
                   ? "bg-blue-900 text-white shadow-sm"
                   : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",

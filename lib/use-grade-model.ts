@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   analyzeGradeInput,
   DEFAULT_GRADE_INPUT,
+  normalizeDifficultyModel,
   normalizePredictionModel,
   type GradeInput,
 } from "./grade-analysis";
@@ -47,6 +48,9 @@ export function useGradeModel() {
             ...DEFAULT_GRADE_INPUT,
             ...rest,
             predictionModel: normalizePredictionModel(savedInput.predictionModel),
+            difficultyModel: normalizeDifficultyModel(
+              savedInput.difficultyModel ?? savedInput.predictionModel,
+            ),
             courseStudentCount:
               savedInput.courseStudentCount ??
               totalStudents ??
@@ -62,6 +66,7 @@ export function useGradeModel() {
             subject: sharedInput.subject,
             gradeScale: sharedInput.gradeScale,
             predictionModel: sharedInput.predictionModel,
+            difficultyModel: sharedInput.difficultyModel,
             courseStudentCount: sharedInput.courseStudentCount,
             midtermAverage: sharedInput.midtermAverage,
             midtermSd: sharedInput.midtermSd,

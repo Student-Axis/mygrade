@@ -7,12 +7,14 @@ export type FriendSample = {
 };
 
 export type GradeScale = "5" | "9";
-export type PredictionModel = "rankBayesian" | "scoreBayesian" | "easyExam" | "hardExam";
+export type PredictionModel = "rankBayesian" | "scoreBayesian";
+export type DifficultyModel = "normalExam" | "easyExam" | "hardExam";
 
 export type GradeInput = {
   subject: string;
   gradeScale: GradeScale;
   predictionModel: PredictionModel;
+  difficultyModel: DifficultyModel;
   courseStudentCount: NumericInput;
   myMidtermScore: NumericInput;
   midtermAverage: NumericInput;
@@ -74,6 +76,7 @@ export type GradeAnalysis = {
   missingFields: string[];
   gradeScale: GradeScale;
   predictionModel: PredictionModel;
+  difficultyModel: DifficultyModel;
   sampleScores: number[];
   sampleSize: number;
   sampleMean: number;
@@ -126,6 +129,7 @@ export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
   gradeScale: "9",
   predictionModel: "rankBayesian",
+  difficultyModel: "normalExam",
   courseStudentCount: "",
   myMidtermScore: "",
   midtermAverage: "",
@@ -166,6 +170,14 @@ export const PREDICTION_MODEL_OPTIONS: Array<{
 }> = [
   { value: "rankBayesian", label: "점수+등수 고려", shortLabel: "점수+등수 고려" },
   { value: "scoreBayesian", label: "점수만 고려", shortLabel: "점수만 고려" },
+];
+
+export const DIFFICULTY_MODEL_OPTIONS: Array<{
+  value: DifficultyModel;
+  label: string;
+  shortLabel: string;
+}> = [
+  { value: "normalExam", label: "보통 시험", shortLabel: "보통" },
   { value: "easyExam", label: "쉬운 시험", shortLabel: "쉬운시험" },
   { value: "hardExam", label: "어려운 시험", shortLabel: "어려운시험" },
 ];
@@ -178,16 +190,26 @@ export function getPredictionModelLabel(model: PredictionModel) {
 }
 
 export function normalizePredictionModel(value: unknown): PredictionModel {
-  if (
-    value === "rankBayesian" ||
-    value === "scoreBayesian" ||
-    value === "easyExam" ||
-    value === "hardExam"
-  ) {
+  if (value === "rankBayesian" || value === "scoreBayesian") {
     return value;
   }
 
   return DEFAULT_GRADE_INPUT.predictionModel;
+}
+
+export function getDifficultyModelLabel(model: DifficultyModel) {
+  return (
+    DIFFICULTY_MODEL_OPTIONS.find((option) => option.value === model)?.label ??
+    DIFFICULTY_MODEL_OPTIONS[0].label
+  );
+}
+
+export function normalizeDifficultyModel(value: unknown): DifficultyModel {
+  if (value === "easyExam" || value === "hardExam" || value === "normalExam") {
+    return value;
+  }
+
+  return DEFAULT_GRADE_INPUT.difficultyModel;
 }
 
 function getRoundedGradeBands(
@@ -358,6 +380,24 @@ export function inverseNormalDistribution(
   }
 
   return average + inverseNormalCdf(probability) * standardDeviation;
+}
+
+function normalCdf(value: number, average: number, standardDeviation: number) {
+  if (standardDeviation <= 0 || !Number.isFinite(standardDeviation)) return 0;
+
+  const z = (value - average) / Math.max(standardDeviation, 0.1);
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const density = Math.exp(-(z ** 2) / 2) / Math.sqrt(2 * Math.PI);
+  const probability =
+    1 -
+    density *
+      (0.31938153 * t -
+        0.356563782 * t ** 2 +
+        1.781477937 * t ** 3 -
+        1.821255978 * t ** 4 +
+        1.330274429 * t ** 5);
+
+  return z >= 0 ? probability : 1 - probability;
 }
 
 function estimateRank(score: number, average: number, sd: number, courseStudentCount: number) {
@@ -817,10 +857,10 @@ function getRankScoreSlopeSd(rankZScores: number[], samples: FriendSample[]) {
 
 function applyPredictionModelCurve(
   estimate: FinalDistributionEstimate,
-  model: PredictionModel,
+  difficultyModel: DifficultyModel,
   samples: FriendSample[],
 ) {
-  if (model === "easyExam") {
+  if (difficultyModel === "easyExam") {
     return {
       ...estimate,
       average: clamp(estimate.average + 2.5, 0, 100),
@@ -828,7 +868,7 @@ function applyPredictionModelCurve(
     };
   }
 
-  if (model === "hardExam") {
+  if (difficultyModel === "hardExam") {
     const lowScoreRatio =
       samples.length > 0
         ? samples.filter((sample) => sample.finalScore < 40).length / samples.length
@@ -850,6 +890,7 @@ function estimateFinalDistributionFromFriends(
   midtermAverage: number,
   midtermSd: number,
   model: PredictionModel,
+  difficultyModel: DifficultyModel,
 ) {
   const finalScores = samples.map((sample) => sample.finalScore);
   const rawFinalMean = finalScores.length > 0 ? mean(finalScores) : midtermAverage;
@@ -877,7 +918,7 @@ function estimateFinalDistributionFromFriends(
         courseStudentCount,
         model,
       }),
-      model,
+      difficultyModel,
       samples,
     );
   }
@@ -896,7 +937,7 @@ function estimateFinalDistributionFromFriends(
         midtermSd,
         model,
       }),
-      model,
+      difficultyModel,
       samples,
     );
   }
@@ -928,7 +969,7 @@ function estimateFinalDistributionFromFriends(
         courseStudentCount,
         model,
       }),
-      model,
+      difficultyModel,
       samples,
     );
   }
@@ -954,7 +995,7 @@ function estimateFinalDistributionFromFriends(
         courseStudentCount,
         model,
       }),
-      model,
+      difficultyModel,
       samples,
     );
   }
@@ -983,7 +1024,7 @@ function estimateFinalDistributionFromFriends(
       courseStudentCount,
       model,
     }),
-    model,
+    difficultyModel,
     samples,
   );
 }
@@ -991,6 +1032,7 @@ function estimateFinalDistributionFromFriends(
 export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const gradeScale = input.gradeScale;
   const predictionModel = normalizePredictionModel(input.predictionModel);
+  const difficultyModel = normalizeDifficultyModel(input.difficultyModel);
   const gradeBoundaries = getGradeBoundaries(gradeScale);
   const courseStudentCount = Math.max(fallbackNumber(input.courseStudentCount, 1), 1);
   const gradeBands = getRoundedGradeBands(gradeBoundaries, courseStudentCount);
@@ -1030,6 +1072,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     midtermAverage,
     midtermSd,
     predictionModel,
+    difficultyModel,
   );
   const averageScoreChange =
     sampleSize > 0
@@ -1135,9 +1178,9 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     96,
   );
 
-  const distribution: DistributionPoint[] = Array.from({ length: 120 }, (_, index) => {
-    const percentile = (index + 0.5) / 120;
-    const score = inverseNormalDistribution(percentile, compositeAverage, compositeSd);
+  const distribution: DistributionPoint[] = Array.from({ length: 201 }, (_, index) => {
+    const score = index / 2;
+    const percentile = normalCdf(score, compositeAverage, compositeSd);
 
     return {
       score: round(clamp(score, 0, 100), 2),
@@ -1231,6 +1274,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     missingFields,
     gradeScale,
     predictionModel,
+    difficultyModel,
     sampleScores,
     sampleSize,
     sampleMean: estimatedFinalAverage,

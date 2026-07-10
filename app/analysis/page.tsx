@@ -22,7 +22,12 @@ import {
   StatTile,
   getConfidenceTextClass,
 } from "@/components/ui";
-import { clamp, getPredictionModelLabel, round } from "@/lib/grade-analysis";
+import {
+  clamp,
+  getDifficultyModelLabel,
+  getPredictionModelLabel,
+  round,
+} from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 export default function AnalysisPage() {
@@ -108,25 +113,35 @@ export default function AnalysisPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-950">예측 점수 분위</h2>
             <span className="text-xs font-bold text-slate-400">
-              {getPredictionModelLabel(analysis.predictionModel)}
+              {getPredictionModelLabel(analysis.predictionModel)} ·{" "}
+              {getDifficultyModelLabel(analysis.difficultyModel)}
             </span>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={analysis.distribution}
-                margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
+                margin={{ top: 12, right: 12, bottom: 0, left: 4 }}
               >
                 <CartesianGrid stroke="#dbeafe" vertical={false} />
                 <XAxis
                   dataKey="score"
                   type="number"
                   domain={[0, 100]}
+                  ticks={[0, 20, 40, 60, 80, 100]}
                   tick={{ fill: "#64748b", fontSize: 11, fontWeight: 700 }}
                   tickLine={false}
                   axisLine={{ stroke: "#bfdbfe" }}
                 />
-                <YAxis hide domain={[0, 100]} />
+                <YAxis
+                  width={44}
+                  domain={[0, 100]}
+                  ticks={[0, 20, 40, 60, 80, 100]}
+                  tick={{ fill: "#64748b", fontSize: 10, fontWeight: 700 }}
+                  tickFormatter={(value) => `${value}%`}
+                  tickLine={false}
+                  axisLine={{ stroke: "#bfdbfe" }}
+                />
                 <Tooltip
                   cursor={{ stroke: "#93c5fd" }}
                   contentStyle={{
@@ -181,7 +196,8 @@ export default function AnalysisPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-950">등급 확률</h2>
             <span className="text-xs font-bold text-slate-400">
-              {getPredictionModelLabel(analysis.predictionModel)}
+              {getPredictionModelLabel(analysis.predictionModel)} ·{" "}
+              {getDifficultyModelLabel(analysis.difficultyModel)}
             </span>
           </div>
           <div className="grid gap-2">
@@ -238,6 +254,11 @@ export default function AnalysisPage() {
             label="예측 방식"
             value={getPredictionModelLabel(analysis.predictionModel)}
             tone="rose"
+          />
+          <StatTile
+            label="시험 가정"
+            value={getDifficultyModelLabel(analysis.difficultyModel)}
+            tone="slate"
           />
         </div>
 

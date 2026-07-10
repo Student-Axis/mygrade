@@ -14,6 +14,7 @@ import {
 import { AppFrame } from "@/components/app-frame";
 import {
   ConfidenceMeter,
+  DifficultyModelSwitch,
   GradeScaleSwitch,
   NumberField,
   Panel,
@@ -26,7 +27,12 @@ import {
   SubjectSelect,
   getConfidenceTextClass,
 } from "@/components/ui";
-import { clamp, getPredictionModelLabel, round } from "@/lib/grade-analysis";
+import {
+  clamp,
+  getDifficultyModelLabel,
+  getPredictionModelLabel,
+  round,
+} from "@/lib/grade-analysis";
 import { buildShareUrl } from "@/lib/grade-share";
 import { useGradeModel } from "@/lib/use-grade-model";
 
@@ -138,6 +144,12 @@ export default function InputPage() {
               <PredictionModelSwitch
                 value={input.predictionModel}
                 onChange={(value) => updateInput("predictionModel", value)}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <DifficultyModelSwitch
+                value={input.difficultyModel}
+                onChange={(value) => updateInput("difficultyModel", value)}
               />
             </div>
             <NumberField
@@ -388,7 +400,9 @@ export default function InputPage() {
             />
             <StatTile
               label="보정"
-              value={getPredictionModelLabel(analysis.predictionModel)}
+              value={`${getPredictionModelLabel(
+                analysis.predictionModel,
+              )} · ${getDifficultyModelLabel(analysis.difficultyModel)}`}
               tone="green"
             />
           </div>
