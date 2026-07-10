@@ -533,6 +533,24 @@ function getSampleBiasWarning(
   return null;
 }
 
+function getOneLineLowScoreVisualWeight(
+  samples: FriendSample[],
+  bayesianPriorWeight: number,
+) {
+  if (samples.length === 0) return 0;
+
+  const lowScoreSampleCount = samples.filter(
+    (sample) => sample.finalScore >= 15 && sample.finalScore < 35,
+  ).length;
+  const lowScoreRatio = lowScoreSampleCount / samples.length;
+
+  return clamp(
+    0.15 + bayesianPriorWeight * 0.4 + lowScoreRatio * 0.35,
+    0.15,
+    0.9,
+  );
+}
+
 function getDownsideRankExpansionScale({
   buckets,
   sampleSize,
@@ -1026,12 +1044,21 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const likelyGrade = mostLikelyGrade.grade;
   const likelyGradeProbability = mostLikelyGrade.probability;
 
+  const oneLineLowScoreVisualWeight = getOneLineLowScoreVisualWeight(
+    friendSamples,
+    finalDistribution.bayesianPriorWeight,
+  );
+
   const histogramBins = Array.from({ length: 10 }, (_, index) => {
     const from = index * 10;
     const to = from + 10;
-    const count = sampleScores.filter(
+    const observedCount = sampleScores.filter(
       (score) => score >= from && (index === 9 ? score <= to : score < to),
     ).length;
+    const count =
+      from === 20
+        ? round(observedCount + oneLineLowScoreVisualWeight, 1)
+        : observedCount;
 
     return {
       range: `${from}`,

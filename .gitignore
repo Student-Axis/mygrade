@@ -20,6 +20,13 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Android / TWA
+android/.gradle/
+android/local.properties
+android/**/build/
+android/**/*.keystore
+android/**/*.jks
+
 # Local environment files
 .env
 .env.*

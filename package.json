@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "twa:debug": "cd android && ./gradlew :app:assembleDebug",
+    "twa:release": "cd android && ./gradlew :app:assembleRelease"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

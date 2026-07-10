@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.mygrade.twa",
+      "sha256_cert_fingerprints": [
+        "50:BE:03:B5:9A:BA:4C:4F:71:00:2D:49:8C:95:18:23:E8:5D:AC:97:2A:16:6B:54:36:93:79:CB:5E:BD:5A:7E"
+      ]
+    }
+  }
+]
