@@ -235,7 +235,7 @@ export default function AnalysisPage() {
             tone="green"
           />
           <StatTile
-            label="예측 모델"
+            label="예측 방식"
             value={getPredictionModelLabel(analysis.predictionModel)}
             tone="rose"
           />
