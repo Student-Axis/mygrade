@@ -250,7 +250,7 @@ export function DifficultyModelSwitch({
   return (
     <div className="grid gap-2">
       <span className="text-sm font-bold text-slate-700">시험 가정</span>
-      <div className="grid min-h-12 grid-cols-3 border border-blue-200 bg-white/70 p-1">
+      <div className="grid min-h-12 grid-cols-2 border border-blue-200 bg-white/70 p-1">
         {DIFFICULTY_MODEL_OPTIONS.map((option) => {
           const active = value === option.value;
 

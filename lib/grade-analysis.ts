@@ -8,7 +8,7 @@ export type FriendSample = {
 
 export type GradeScale = "5" | "9";
 export type PredictionModel = "rankBayesian" | "scoreBayesian";
-export type DifficultyModel = "normalExam" | "easyExam" | "hardExam";
+export type DifficultyModel = "easyExam" | "hardExam";
 
 export type GradeInput = {
   subject: string;
@@ -129,7 +129,7 @@ export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
   gradeScale: "9",
   predictionModel: "rankBayesian",
-  difficultyModel: "normalExam",
+  difficultyModel: "easyExam",
   courseStudentCount: "",
   myMidtermScore: "",
   midtermAverage: "",
@@ -177,9 +177,8 @@ export const DIFFICULTY_MODEL_OPTIONS: Array<{
   label: string;
   shortLabel: string;
 }> = [
-  { value: "normalExam", label: "보통 시험", shortLabel: "보통" },
-  { value: "easyExam", label: "쉬운 시험", shortLabel: "쉬운시험" },
-  { value: "hardExam", label: "어려운 시험", shortLabel: "어려운시험" },
+  { value: "easyExam", label: "쉬운 시험", shortLabel: "쉬운 시험" },
+  { value: "hardExam", label: "어려운 시험", shortLabel: "어려운 시험" },
 ];
 
 export function getPredictionModelLabel(model: PredictionModel) {
@@ -205,7 +204,7 @@ export function getDifficultyModelLabel(model: DifficultyModel) {
 }
 
 export function normalizeDifficultyModel(value: unknown): DifficultyModel {
-  if (value === "easyExam" || value === "hardExam" || value === "normalExam") {
+  if (value === "easyExam" || value === "hardExam") {
     return value;
   }
 

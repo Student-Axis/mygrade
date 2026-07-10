@@ -58,6 +58,11 @@ export default function AnalysisPage() {
     );
   }
 
+  const courseStudentCount =
+    typeof input.courseStudentCount === "number"
+      ? input.courseStudentCount
+      : Math.max(analysis.rankRangeEnd, analysis.rank);
+
   return (
     <AppFrame title="분석 결과" subtitle={input.subject}>
       <div className="grid gap-4">
@@ -151,7 +156,21 @@ export default function AnalysisPage() {
                     color: "#0f172a",
                     boxShadow: "0 8px 24px rgba(14,165,233,0.12)",
                   }}
-                  formatter={(value) => [`하위 ${round(Number(value ?? 0), 1)}%`, "분위"]}
+                  formatter={(value) => {
+                    const topPercent = clamp(100 - Number(value ?? 0), 0, 100);
+                    const estimatedRank = Math.max(
+                      1,
+                      Math.min(
+                        courseStudentCount,
+                        Math.ceil((topPercent / 100) * courseStudentCount),
+                      ),
+                    );
+
+                    return [
+                      `상위 ${round(topPercent, 1)}% · 약 ${estimatedRank}등`,
+                      "위치",
+                    ];
+                  }}
                   labelFormatter={(label) => `합산 ${round(Number(label), 1)}점`}
                 />
                 <ReferenceArea
