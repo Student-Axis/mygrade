@@ -1,11 +1,19 @@
 "use client";
 
-import type { FriendSample, GradeInput, GradeScale, NumericInput } from "./grade-analysis";
+import { normalizePredictionModel } from "./grade-analysis";
+import type {
+  FriendSample,
+  GradeInput,
+  GradeScale,
+  NumericInput,
+  PredictionModel,
+} from "./grade-analysis";
 
 export type SharedGradeInput = {
   version: 1;
   subject: string;
   gradeScale: GradeScale;
+  predictionModel: PredictionModel;
   courseStudentCount: NumericInput;
   midtermAverage: NumericInput;
   midtermSd: NumericInput;
@@ -17,6 +25,7 @@ export function pickSharedGradeInput(input: GradeInput): SharedGradeInput {
     version: 1,
     subject: input.subject,
     gradeScale: input.gradeScale,
+    predictionModel: input.predictionModel,
     courseStudentCount: input.courseStudentCount,
     midtermAverage: input.midtermAverage,
     midtermSd: input.midtermSd,
@@ -94,6 +103,7 @@ export function decodeSharedGradeInput(encoded: string): SharedGradeInput | null
       version: 1,
       subject: typeof raw.subject === "string" ? raw.subject : "",
       gradeScale: toGradeScale(raw.gradeScale),
+      predictionModel: normalizePredictionModel(raw.predictionModel),
       courseStudentCount: toNumericInput(raw.courseStudentCount),
       midtermAverage: toNumericInput(raw.midtermAverage),
       midtermSd: toNumericInput(raw.midtermSd),

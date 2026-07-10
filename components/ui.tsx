@@ -3,7 +3,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { clamp, type GradeScale, type NumericInput } from "@/lib/grade-analysis";
+import {
+  PREDICTION_MODEL_OPTIONS,
+  clamp,
+  type GradeScale,
+  type NumericInput,
+  type PredictionModel,
+} from "@/lib/grade-analysis";
 
 export function Panel({
   children,
@@ -189,6 +195,41 @@ export function GradeScaleSwitch({
               ].join(" ")}
             >
               {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function PredictionModelSwitch({
+  value,
+  onChange,
+}: {
+  value: PredictionModel;
+  onChange: (value: PredictionModel) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-bold text-slate-700">예측 모델</span>
+      <div className="grid min-h-12 grid-cols-2 border border-blue-200 bg-white/70 p-1 sm:grid-cols-4">
+        {PREDICTION_MODEL_OPTIONS.map((option) => {
+          const active = value === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onChange(option.value)}
+              className={[
+                "min-h-10 px-2 text-sm font-bold transition",
+                active
+                  ? "bg-blue-900 text-white shadow-sm"
+                  : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
+              ].join(" ")}
+            >
+              {option.shortLabel}
             </button>
           );
         })}

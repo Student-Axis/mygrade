@@ -17,6 +17,7 @@ import {
   GradeScaleSwitch,
   NumberField,
   Panel,
+  PredictionModelSwitch,
   PrimaryLink,
   ScoreSlider,
   SectionTitle,
@@ -25,7 +26,7 @@ import {
   SubjectSelect,
   getConfidenceTextClass,
 } from "@/components/ui";
-import { clamp, round } from "@/lib/grade-analysis";
+import { clamp, getPredictionModelLabel, round } from "@/lib/grade-analysis";
 import { buildShareUrl } from "@/lib/grade-share";
 import { useGradeModel } from "@/lib/use-grade-model";
 
@@ -133,6 +134,12 @@ export default function InputPage() {
               value={input.gradeScale}
               onChange={(value) => updateInput("gradeScale", value)}
             />
+            <div className="sm:col-span-2">
+              <PredictionModelSwitch
+                value={input.predictionModel}
+                onChange={(value) => updateInput("predictionModel", value)}
+              />
+            </div>
             <NumberField
               label="수강자 수"
               value={input.courseStudentCount}
@@ -381,13 +388,7 @@ export default function InputPage() {
             />
             <StatTile
               label="보정"
-              value={
-                analysis.bayesianPriorWeight > 0.18
-                  ? "베이지안"
-                  : analysis.rankAdjusted
-                    ? "등수 기반"
-                    : "표본 기반"
-              }
+              value={getPredictionModelLabel(analysis.predictionModel)}
               tone="green"
             />
           </div>

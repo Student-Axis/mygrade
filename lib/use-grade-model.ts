@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   analyzeGradeInput,
   DEFAULT_GRADE_INPUT,
+  normalizePredictionModel,
   type GradeInput,
 } from "./grade-analysis";
 import { decodeSharedGradeInput } from "./grade-share";
@@ -45,6 +46,7 @@ export function useGradeModel() {
           nextInput = {
             ...DEFAULT_GRADE_INPUT,
             ...rest,
+            predictionModel: normalizePredictionModel(savedInput.predictionModel),
             courseStudentCount:
               savedInput.courseStudentCount ??
               totalStudents ??
@@ -59,6 +61,7 @@ export function useGradeModel() {
             ...nextInput,
             subject: sharedInput.subject,
             gradeScale: sharedInput.gradeScale,
+            predictionModel: sharedInput.predictionModel,
             courseStudentCount: sharedInput.courseStudentCount,
             midtermAverage: sharedInput.midtermAverage,
             midtermSd: sharedInput.midtermSd,

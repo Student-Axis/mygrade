@@ -7,10 +7,12 @@ export type FriendSample = {
 };
 
 export type GradeScale = "5" | "9";
+export type PredictionModel = "rankBayesian" | "scoreBayesian" | "easyExam" | "hardExam";
 
 export type GradeInput = {
   subject: string;
   gradeScale: GradeScale;
+  predictionModel: PredictionModel;
   courseStudentCount: NumericInput;
   myMidtermScore: NumericInput;
   midtermAverage: NumericInput;
@@ -71,6 +73,7 @@ export type GradeAnalysis = {
   isReady: boolean;
   missingFields: string[];
   gradeScale: GradeScale;
+  predictionModel: PredictionModel;
   sampleScores: number[];
   sampleSize: number;
   sampleMean: number;
@@ -122,6 +125,7 @@ type FinalDistributionEstimate = {
 export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
   gradeScale: "9",
+  predictionModel: "rankBayesian",
   courseStudentCount: "",
   myMidtermScore: "",
   midtermAverage: "",
@@ -153,6 +157,37 @@ export const FIVE_GRADE_BOUNDARIES: GradeBoundary[] = [
 
 export function getGradeBoundaries(gradeScale: GradeScale) {
   return gradeScale === "5" ? FIVE_GRADE_BOUNDARIES : NINE_GRADE_BOUNDARIES;
+}
+
+export const PREDICTION_MODEL_OPTIONS: Array<{
+  value: PredictionModel;
+  label: string;
+  shortLabel: string;
+}> = [
+  { value: "rankBayesian", label: "등수 베이지안", shortLabel: "등수" },
+  { value: "scoreBayesian", label: "점수만", shortLabel: "점수" },
+  { value: "easyExam", label: "쉬운 시험", shortLabel: "쉬움" },
+  { value: "hardExam", label: "어려운 시험", shortLabel: "어려움" },
+];
+
+export function getPredictionModelLabel(model: PredictionModel) {
+  return (
+    PREDICTION_MODEL_OPTIONS.find((option) => option.value === model)?.label ??
+    PREDICTION_MODEL_OPTIONS[0].label
+  );
+}
+
+export function normalizePredictionModel(value: unknown): PredictionModel {
+  if (
+    value === "rankBayesian" ||
+    value === "scoreBayesian" ||
+    value === "easyExam" ||
+    value === "hardExam"
+  ) {
+    return value;
+  }
+
+  return DEFAULT_GRADE_INPUT.predictionModel;
 }
 
 function getRoundedGradeBands(
@@ -632,6 +667,13 @@ function getBayesianSampleWeight(samples: FriendSample[], courseStudentCount: nu
   return samples.length + Math.max(0, coveredBucketCount - 1) * 0.75;
 }
 
+function getModelPriorSampleStrength(model: PredictionModel) {
+  if (model === "rankBayesian") return 2.5;
+  if (model === "scoreBayesian") return 4.5;
+
+  return 3.5;
+}
+
 function getBayesianFinalPrior(
   samples: FriendSample[],
   midtermAverage: number,
@@ -656,14 +698,16 @@ function applyBayesianCurveSmoothing({
   courseStudentCount,
   midtermAverage,
   midtermSd,
+  model,
 }: {
   estimate: Omit<FinalDistributionEstimate, "bayesianPriorWeight">;
   samples: FriendSample[];
   courseStudentCount: number;
   midtermAverage: number;
   midtermSd: number;
+  model: PredictionModel;
 }): FinalDistributionEstimate {
-  const priorSampleStrength = 4;
+  const priorSampleStrength = getModelPriorSampleStrength(model);
   const sampleWeight = getBayesianSampleWeight(samples, courseStudentCount);
   const bayesianPriorWeight =
     samples.length === 0
@@ -691,20 +735,27 @@ function applyRankScoreAnchors({
   estimate,
   samples,
   courseStudentCount,
+  model,
 }: {
   estimate: FinalDistributionEstimate;
   samples: FriendSample[];
   courseStudentCount: number;
+  model: PredictionModel;
 }): FinalDistributionEstimate {
-  if (samples.length === 0) return estimate;
+  if (samples.length === 0 || model === "scoreBayesian") return estimate;
 
   const sampleWeight = getBayesianSampleWeight(samples, courseStudentCount);
+  const modelBoost = model === "rankBayesian" ? 0.18 : 0.1;
   const anchorWeight = clamp(
-    0.38 +
+    0.42 +
       (sampleWeight / (sampleWeight + 4)) * 0.26 +
-      (1 - estimate.bayesianPriorWeight) * 0.16,
-    0.38,
-    0.82,
+      (1 - estimate.bayesianPriorWeight) * 0.16 +
+      modelBoost,
+    0.5,
+    0.9,
+  );
+  const rankZScores = samples.map((sample) =>
+    rankToZScore(sample.midtermRank, courseStudentCount),
   );
   const anchoredAverage = mean(
     samples.map(
@@ -718,12 +769,79 @@ function applyRankScoreAnchors({
     0,
     100,
   );
+  const sdFromRankSlope = getRankScoreSlopeSd(rankZScores, samples);
+  const sampleResidualSd = Math.sqrt(
+    mean(
+      samples.map((sample, index) => {
+        const predictedScore = average + rankZScores[index] * estimate.sd;
+
+        return (sample.finalScore - predictedScore) ** 2;
+      }),
+    ),
+  );
+  const sdAnchor =
+    sdFromRankSlope ??
+    clamp(estimate.sd + sampleResidualSd * (model === "rankBayesian" ? 0.36 : 0.24), 3, 40);
+  const sd = clamp(estimate.sd * (1 - anchorWeight) + sdAnchor * anchorWeight, 3, 40);
 
   return {
     ...estimate,
     average,
+    sd,
     rankAdjusted: true,
   };
+}
+
+function getRankScoreSlopeSd(rankZScores: number[], samples: FriendSample[]) {
+  if (samples.length < 2) return null;
+
+  const zMean = mean(rankZScores);
+  const finalScores = samples.map((sample) => sample.finalScore);
+  const finalMean = mean(finalScores);
+  const zVariance =
+    rankZScores.reduce((sum, zScore) => sum + (zScore - zMean) ** 2, 0) /
+    rankZScores.length;
+
+  if (zVariance < 0.0001) return null;
+
+  const covariance =
+    rankZScores.reduce(
+      (sum, zScore, index) =>
+        sum + (zScore - zMean) * (finalScores[index] - finalMean),
+      0,
+    ) / rankZScores.length;
+  const slope = covariance / zVariance;
+
+  return slope > 0.5 ? clamp(slope, 3, 40) : null;
+}
+
+function applyPredictionModelCurve(
+  estimate: FinalDistributionEstimate,
+  model: PredictionModel,
+  samples: FriendSample[],
+) {
+  if (model === "easyExam") {
+    return {
+      ...estimate,
+      average: clamp(estimate.average + 2.5, 0, 100),
+      sd: clamp(estimate.sd * 0.84, 3, 40),
+    };
+  }
+
+  if (model === "hardExam") {
+    const lowScoreRatio =
+      samples.length > 0
+        ? samples.filter((sample) => sample.finalScore < 40).length / samples.length
+        : 0;
+
+    return {
+      ...estimate,
+      average: clamp(estimate.average - 2.5 - lowScoreRatio * 1.5, 0, 100),
+      sd: clamp(estimate.sd * (1.16 + lowScoreRatio * 0.18), 3, 40),
+    };
+  }
+
+  return estimate;
 }
 
 function estimateFinalDistributionFromFriends(
@@ -731,6 +849,7 @@ function estimateFinalDistributionFromFriends(
   courseStudentCount: number,
   midtermAverage: number,
   midtermSd: number,
+  model: PredictionModel,
 ) {
   const finalScores = samples.map((sample) => sample.finalScore);
   const rawFinalMean = finalScores.length > 0 ? mean(finalScores) : midtermAverage;
@@ -740,8 +859,32 @@ function estimateFinalDistributionFromFriends(
       : Math.max(midtermSd, 10);
 
   if (samples.length < 2) {
-    return applyRankScoreAnchors({
-      estimate: applyBayesianCurveSmoothing({
+    return applyPredictionModelCurve(
+      applyRankScoreAnchors({
+        estimate: applyBayesianCurveSmoothing({
+          estimate: {
+            average: clamp(rawFinalMean, 0, 100),
+            sd: rawFinalSd,
+            rankAdjusted: false,
+          },
+          samples,
+          courseStudentCount,
+          midtermAverage,
+          midtermSd,
+          model,
+        }),
+        samples,
+        courseStudentCount,
+        model,
+      }),
+      model,
+      samples,
+    );
+  }
+
+  if (model === "scoreBayesian") {
+    return applyPredictionModelCurve(
+      applyBayesianCurveSmoothing({
         estimate: {
           average: clamp(rawFinalMean, 0, 100),
           sd: rawFinalSd,
@@ -751,87 +894,103 @@ function estimateFinalDistributionFromFriends(
         courseStudentCount,
         midtermAverage,
         midtermSd,
+        model,
       }),
+      model,
       samples,
-      courseStudentCount,
-    });
+    );
   }
 
   const rankZScores = samples.map((sample) =>
     rankToZScore(sample.midtermRank, courseStudentCount),
   );
   const zMean = mean(rankZScores);
-  const finalMean = mean(finalScores);
   const zVariance =
     rankZScores.reduce((sum, zScore) => sum + (zScore - zMean) ** 2, 0) /
     rankZScores.length;
 
   if (zVariance < 0.0001) {
-    return applyRankScoreAnchors({
+    return applyPredictionModelCurve(
+      applyRankScoreAnchors({
+        estimate: applyBayesianCurveSmoothing({
+          estimate: {
+            average: clamp(rawFinalMean, 0, 100),
+            sd: rawFinalSd,
+            rankAdjusted: false,
+          },
+          samples,
+          courseStudentCount,
+          midtermAverage,
+          midtermSd,
+          model,
+        }),
+        samples,
+        courseStudentCount,
+        model,
+      }),
+      model,
+      samples,
+    );
+  }
+
+  const slopeSd = getRankScoreSlopeSd(rankZScores, samples);
+
+  if (slopeSd === null) {
+    return applyPredictionModelCurve(
+      applyRankScoreAnchors({
+        estimate: applyBayesianCurveSmoothing({
+          estimate: {
+            average: clamp(rawFinalMean, 0, 100),
+            sd: rawFinalSd,
+            rankAdjusted: false,
+          },
+          samples,
+          courseStudentCount,
+          midtermAverage,
+          midtermSd,
+          model,
+        }),
+        samples,
+        courseStudentCount,
+        model,
+      }),
+      model,
+      samples,
+    );
+  }
+
+  const intercept = mean(
+    samples.map(
+      (sample, index) => sample.finalScore - rankZScores[index] * slopeSd,
+    ),
+  );
+
+  return applyPredictionModelCurve(
+    applyRankScoreAnchors({
       estimate: applyBayesianCurveSmoothing({
         estimate: {
-          average: clamp(rawFinalMean, 0, 100),
-          sd: rawFinalSd,
-          rankAdjusted: false,
+          average: clamp(intercept, 0, 100),
+          sd: slopeSd,
+          rankAdjusted: true,
         },
         samples,
         courseStudentCount,
         midtermAverage,
         midtermSd,
+        model,
       }),
       samples,
       courseStudentCount,
-    });
-  }
-
-  const covariance =
-    rankZScores.reduce(
-      (sum, zScore, index) =>
-        sum + (zScore - zMean) * (finalScores[index] - finalMean),
-      0,
-    ) / rankZScores.length;
-  const slope = covariance / zVariance;
-  const intercept = finalMean - slope * zMean;
-
-  // 중간 등수가 높을수록 기말 점수도 높은 방향이어야 랭크 보정 모델이 의미 있다.
-  // 표본이 너무 noisy해서 기울기가 음수면 단순 표본 평균/표준편차로 되돌린다.
-  if (slope <= 0.5) {
-    return applyRankScoreAnchors({
-      estimate: applyBayesianCurveSmoothing({
-        estimate: {
-          average: clamp(rawFinalMean, 0, 100),
-          sd: rawFinalSd,
-          rankAdjusted: false,
-        },
-        samples,
-        courseStudentCount,
-        midtermAverage,
-        midtermSd,
-      }),
-      samples,
-      courseStudentCount,
-    });
-  }
-
-  return applyRankScoreAnchors({
-    estimate: applyBayesianCurveSmoothing({
-      estimate: {
-        average: clamp(intercept, 0, 100),
-        sd: clamp(slope, 3, 40),
-        rankAdjusted: true,
-      },
-      samples,
-      courseStudentCount,
-      midtermAverage,
-      midtermSd,
+      model,
     }),
+    model,
     samples,
-    courseStudentCount,
-  });
+  );
 }
 
 export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const gradeScale = input.gradeScale;
+  const predictionModel = normalizePredictionModel(input.predictionModel);
   const gradeBoundaries = getGradeBoundaries(gradeScale);
   const courseStudentCount = Math.max(fallbackNumber(input.courseStudentCount, 1), 1);
   const gradeBands = getRoundedGradeBands(gradeBoundaries, courseStudentCount);
@@ -870,6 +1029,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     courseStudentCount,
     midtermAverage,
     midtermSd,
+    predictionModel,
   );
   const averageScoreChange =
     sampleSize > 0
@@ -1070,6 +1230,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     isReady,
     missingFields,
     gradeScale,
+    predictionModel,
     sampleScores,
     sampleSize,
     sampleMean: estimatedFinalAverage,

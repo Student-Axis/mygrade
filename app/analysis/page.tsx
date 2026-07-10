@@ -22,7 +22,7 @@ import {
   StatTile,
   getConfidenceTextClass,
 } from "@/components/ui";
-import { clamp, round } from "@/lib/grade-analysis";
+import { clamp, getPredictionModelLabel, round } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 export default function AnalysisPage() {
@@ -106,9 +106,9 @@ export default function AnalysisPage() {
 
         <Panel>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-950">베이지안 점수 분위</h2>
+            <h2 className="text-base font-bold text-slate-950">예측 점수 분위</h2>
             <span className="text-xs font-bold text-slate-400">
-              내 합산 {round(analysis.myCompositeScore, 1)}점
+              {getPredictionModelLabel(analysis.predictionModel)}
             </span>
           </div>
           <div className="h-64">
@@ -180,7 +180,9 @@ export default function AnalysisPage() {
         <Panel>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-950">등급 확률</h2>
-            <span className="text-xs font-bold text-slate-400">베이지안 범위</span>
+            <span className="text-xs font-bold text-slate-400">
+              {getPredictionModelLabel(analysis.predictionModel)}
+            </span>
           </div>
           <div className="grid gap-2">
             {analysis.gradeProbabilities.map((row) => (
@@ -231,6 +233,11 @@ export default function AnalysisPage() {
             label="베이지안 보정"
             value={`${Math.round(analysis.bayesianPriorWeight * 100)}%`}
             tone="green"
+          />
+          <StatTile
+            label="예측 모델"
+            value={getPredictionModelLabel(analysis.predictionModel)}
+            tone="rose"
           />
         </div>
 
