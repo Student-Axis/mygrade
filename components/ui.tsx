@@ -16,12 +16,15 @@ import {
 export function Panel({
   children,
   className = "",
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
     <section
+      id={id}
       className={[
         "relative rounded-none border border-blue-200/80 bg-white/90 p-4 shadow-[0_8px_22px_rgba(30,64,175,0.06)]",
         className,
@@ -75,10 +78,14 @@ export function SubjectSelect({
   label,
   value,
   onChange,
+  id,
+  className = "",
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  id?: string;
+  className?: string;
 }) {
   const subjects = [
     "국어",
@@ -115,9 +122,13 @@ export function SubjectSelect({
     <label className="grid gap-2">
       <span className="text-sm font-bold text-slate-700">{label}</span>
       <select
+        id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white"
+        className={[
+          "h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white",
+          className,
+        ].join(" ")}
       >
         <option value="" disabled>
           과목 선택
@@ -139,6 +150,8 @@ export function NumberField({
   min,
   max,
   step = 1,
+  id,
+  className = "",
 }: {
   label: string;
   value: NumericInput;
@@ -146,11 +159,14 @@ export function NumberField({
   min: number;
   max: number;
   step?: number;
+  id?: string;
+  className?: string;
 }) {
   return (
     <label className="grid gap-2">
       <span className="text-sm font-bold text-slate-700">{label}</span>
       <input
+        id={id}
         type="number"
         value={value}
         min={min}
@@ -161,7 +177,10 @@ export function NumberField({
 
           onChange(rawValue === "" ? "" : clamp(Number(rawValue), min, max));
         }}
-        className="h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white"
+        className={[
+          "h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white",
+          className,
+        ].join(" ")}
       />
     </label>
   );
@@ -214,7 +233,7 @@ export function PredictionModelSwitch({
 }) {
   return (
     <div className="grid gap-2">
-      <span className="text-sm font-bold text-slate-700">예측 방식</span>
+      <span className="text-sm font-bold text-slate-700">추정 방식</span>
       <div className="grid min-h-12 grid-cols-2 border border-blue-200 bg-white/70 p-1">
         {PREDICTION_MODEL_OPTIONS.map((option) => {
           const active = value === option.value;
@@ -278,22 +297,27 @@ export function DifficultyModelSwitch({
 export function ScoreSlider({
   value,
   onChange,
+  id,
+  className = "",
 }: {
   value: NumericInput;
   onChange: (value: number) => void;
+  id?: string;
+  className?: string;
 }) {
   const hasValue = value !== "";
   const sliderValue = hasValue ? value : 50;
 
   return (
-    <div className="border border-blue-200 bg-white/70 p-4">
+    <div className={["border border-blue-200 bg-white/70 p-4", className].join(" ")}>
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm font-bold text-slate-600">예상 기말</span>
+        <span className="text-sm font-bold text-slate-600">기말 점수</span>
         <span className="text-3xl font-bold text-blue-900">
           {hasValue ? `${value}점` : "선택 전"}
         </span>
       </div>
       <input
+        id={id}
         type="range"
         min={0}
         max={100}

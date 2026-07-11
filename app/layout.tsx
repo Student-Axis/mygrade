@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "내등급",
   title: "내등급",
-  description: "중간고사와 표본 기말 점수로 최종 내신 등급을 예측합니다.",
+  description: "중간고사와 기말고사 점수, 표본 데이터를 바탕으로 내신 등급을 추정합니다.",
   manifest: "/manifest.webmanifest",
   verification: {
     google: "I4p7T-aRxJgG_3LOCN-C9zGEWRFyRsIDuCPwt6whCo4",

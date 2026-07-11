@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, LineChart, Target } from "lucide-react";
+import { ClipboardList, FileText, LineChart } from "lucide-react";
 import type { ReactNode } from "react";
 
 const tabs = [
   { href: "/", label: "입력", icon: ClipboardList },
-  { href: "/analysis", label: "분석", icon: LineChart },
-  { href: "/targets", label: "목표", icon: Target },
+  { href: "/analysis", label: "요약", icon: FileText },
+  { href: "/targets", label: "상세", icon: LineChart },
 ];
 
 export function AppFrame({
@@ -16,11 +16,13 @@ export function AppFrame({
   subtitle,
   children,
   action,
+  reportsReady = true,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   action?: ReactNode;
+  reportsReady?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -61,17 +63,36 @@ export function AppFrame({
               const Icon = tab.icon;
               const active =
                 tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+              const disabled = tab.href !== "/" && !reportsReady;
+              const className = [
+                "flex h-14 flex-col items-center justify-center gap-1 border-2 text-xs font-bold shadow-sm transition sm:flex-row sm:gap-2 sm:text-sm",
+                disabled
+                  ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                  : active
+                    ? "border-blue-900 bg-blue-900 text-white shadow-[0_8px_18px_rgba(30,64,175,0.24)]"
+                    : "border-blue-200 bg-blue-50 text-blue-900 hover:border-blue-400 hover:bg-white",
+              ].join(" ");
+
+              if (disabled) {
+                return (
+                  <button
+                    key={tab.href}
+                    type="button"
+                    aria-disabled="true"
+                    title="필수 입력을 먼저 완료하세요"
+                    className={className}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              }
 
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={[
-                    "flex h-14 flex-col items-center justify-center gap-1 border-2 text-xs font-bold shadow-sm transition sm:flex-row sm:gap-2 sm:text-sm",
-                    active
-                      ? "border-blue-900 bg-blue-900 text-white shadow-[0_8px_18px_rgba(30,64,175,0.24)]"
-                      : "border-blue-200 bg-blue-50 text-blue-900 hover:border-blue-400 hover:bg-white",
-                  ].join(" ")}
+                  className={className}
                 >
                   <Icon className="h-5 w-5" />
                   <span>{tab.label}</span>

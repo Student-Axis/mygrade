@@ -87,13 +87,14 @@ function toFriendSamples(value: unknown): FriendSample[] {
     .map((sample) => ({
       midtermScore: Number(sample.midtermScore),
       finalScore: Number(sample.finalScore),
-      midtermRank: Number(sample.midtermRank),
+      midtermRank: Number.isFinite(Number(sample.midtermRank))
+        ? Number(sample.midtermRank)
+        : undefined,
     }))
     .filter(
       (sample) =>
         Number.isFinite(sample.midtermScore) &&
-        Number.isFinite(sample.finalScore) &&
-        Number.isFinite(sample.midtermRank),
+        Number.isFinite(sample.finalScore),
     );
 }
 
