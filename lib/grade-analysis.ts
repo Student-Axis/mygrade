@@ -673,6 +673,8 @@ function getGradeProbabilities(
   rankSamples: number[],
   courseStudentCount: number,
   smoothingWidth: number,
+  centerRank: number,
+  localityScale: number,
 ): GradeProbability[] {
   const gradeWeights = new Map<number, number>();
 
@@ -703,18 +705,32 @@ function getGradeProbabilities(
     });
   });
 
-  const totalWeight = Array.from(gradeWeights.values()).reduce(
-    (sum, value) => sum + value,
-    0,
-  );
+  const localizedWeights = bands.map((band) => {
+    const distance = getRankDistanceToBand(centerRank, band);
+    const localityWeight =
+      1 / (1 + (distance / Math.max(localityScale, 0.1)) ** 2);
 
-  return bands.map((band) => ({
+    return {
+      band,
+      weight: (gradeWeights.get(band.grade) ?? 0) * localityWeight,
+    };
+  });
+  const totalWeight = localizedWeights.reduce((sum, item) => sum + item.weight, 0);
+
+  return localizedWeights.map(({ band, weight }) => ({
     ...band,
     probability:
       totalWeight > 0
-        ? ((gradeWeights.get(band.grade) ?? 0) / totalWeight) * 100
+        ? (weight / totalWeight) * 100
         : 0,
   }));
+}
+
+function getRankDistanceToBand(rank: number, band: GradeRankBand) {
+  if (rank < band.fromRank) return band.fromRank - rank;
+  if (rank > band.cutoffRank) return rank - band.cutoffRank;
+
+  return 0;
 }
 
 function getSmoothedRankCutoffWeight(
@@ -1475,11 +1491,18 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     0.75,
     Math.max(1, courseStudentCount * 0.06),
   );
+  const gradeProbabilityLocalityScale = clamp(
+    Math.sqrt(rankError) + 1.4,
+    2.2,
+    Math.max(3.5, courseStudentCount * 0.05),
+  );
   const gradeProbabilities = getGradeProbabilities(
     gradeBands,
     rankSamples,
     courseStudentCount,
     gradeProbabilitySmoothingWidth,
+    rank,
+    gradeProbabilityLocalityScale,
   );
   const mostLikelyGrade = getMostLikelyGrade(gradeProbabilities);
   const likelyGrade = mostLikelyGrade.grade;
