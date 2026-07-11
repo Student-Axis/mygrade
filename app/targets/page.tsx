@@ -138,6 +138,30 @@ export default function TargetsPage() {
       density: round((point.density / maxDensity) * 100, 2),
     }));
   }, [analysis.distribution]);
+  const possibleGradeRanges = useMemo(() => {
+    const probabilityByGrade = new Map(
+      analysis.gradeProbabilities.map((row) => [row.grade, row.probability]),
+    );
+    return analysis.gradeRows
+      .map((row, index, rows) => {
+        const previousCutoff = rows[index - 1]?.cutoffCompositeScore ?? 100;
+        const probability = probabilityByGrade.get(row.grade) ?? 0;
+        const from = row.cumulativeTopPercent === 100 ? 0 : row.cutoffCompositeScore;
+        const to = row.grade === 1 ? 100 : previousCutoff;
+
+        return {
+          grade: row.grade,
+          from: round(clamp(Math.min(from, to), 0, 100), 2),
+          to: round(clamp(Math.max(from, to), 0, 100), 2),
+          probability,
+        };
+      })
+      .filter((range) => range.probability >= 5 || range.grade === analysis.likelyGrade);
+  }, [
+    analysis.gradeProbabilities,
+    analysis.gradeRows,
+    analysis.likelyGrade,
+  ]);
 
   const currentGradeRow = analysis.gradeRows.find(
     (row) => row.grade === analysis.likelyGrade,
@@ -262,6 +286,16 @@ export default function TargetsPage() {
               {getPredictionModelLabel(analysis.predictionModel)}
             </span>
           </div>
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {possibleGradeRanges.map((range) => (
+              <span
+                key={range.grade}
+                className="inline-flex h-7 items-center rounded-none border border-blue-200 bg-blue-50 px-2 text-xs font-bold text-blue-900"
+              >
+                {range.grade}등급 {round(range.probability, 1)}%
+              </span>
+            ))}
+          </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
@@ -337,6 +371,17 @@ export default function TargetsPage() {
                     )}% · 약 ${estimatedRank}등`;
                   }}
                 />
+                {possibleGradeRanges.map((range) => (
+                  <ReferenceArea
+                    key={range.grade}
+                    x1={range.from}
+                    x2={range.to}
+                    stroke="#1d4ed8"
+                    strokeOpacity={range.grade === analysis.likelyGrade ? 0.32 : 0.12}
+                    fill={range.grade === analysis.likelyGrade ? "#2563eb" : "#38bdf8"}
+                    fillOpacity={clamp(0.06 + range.probability / 180, 0.08, 0.34)}
+                  />
+                ))}
                 <ReferenceArea
                   x1={round(
                     analysis.myCompositeScore - analysis.compositeUncertaintyLower,
