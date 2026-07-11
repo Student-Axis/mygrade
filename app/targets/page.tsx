@@ -29,7 +29,6 @@ import {
 } from "@/components/ui";
 import {
   clamp,
-  formatScore,
   getPredictionModelLabel,
   round,
 } from "@/lib/grade-analysis";
@@ -210,53 +209,49 @@ export default function TargetsPage() {
         ) : null}
 
         <Panel id="targets" className="scroll-mt-28">
-          <SectionTitle title="등급별 필요 기말" />
-          <div className="grid gap-2">
-            {analysis.gradeRows.map((row) => (
-              <div
-                key={row.grade}
-                className="grid min-h-16 grid-cols-[minmax(4rem,1fr)_auto] items-center gap-2 rounded-none border border-blue-200 bg-white px-3 py-2 shadow-sm"
-              >
-                <div className="min-w-0">
-                  <p className="text-base font-bold text-slate-950">{row.grade}등급</p>
-                  <p className="truncate text-xs font-bold text-slate-500">
-                    누적 {row.cumulativeTopPercent}%
-                    {usesRankModel ? ` · ${row.cutoffRank}등까지` : ""}
-                  </p>
-                </div>
-                <div className="flex min-w-0 items-center justify-end gap-2">
-                  <div className="grid min-w-0 grid-cols-2 gap-1.5 text-right">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold text-slate-400">컷</p>
-                      <p className="truncate text-xs font-bold text-slate-700">
-                        {row.cumulativeTopPercent === 100
-                          ? "-"
-                          : `${round(row.cutoffCompositeScore, 1)}점`}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold text-slate-400">기말</p>
-                      <p className="truncate text-sm font-bold text-blue-900">
-                        {formatScore(row.requiredFinalScore)}
-                      </p>
-                    </div>
-                  </div>
-                  <span
-                    className={[
-                      "inline-flex h-7 shrink-0 items-center gap-1 rounded-none border px-2 text-[11px] font-bold",
-                      statusClass(row.status),
-                    ].join(" ")}
-                  >
-                    {row.status === "현재 점수 충족" ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    ) : row.status === "어려움" ? (
-                      <CircleAlert className="h-3.5 w-3.5" />
-                    ) : null}
-                    {row.status}
-                  </span>
-                </div>
-              </div>
-            ))}
+          <SectionTitle title="등급별 추정 컷" />
+          <div className="overflow-x-auto rounded-none border border-blue-200 bg-white">
+            <table className="w-full min-w-[34rem] border-collapse text-left">
+              <thead className="bg-blue-50/80 text-xs font-bold text-slate-500">
+                <tr>
+                  <th className="px-3 py-2">등급</th>
+                  <th className="px-3 py-2">범위</th>
+                  <th className="px-3 py-2 text-right">추정 컷</th>
+                  <th className="px-3 py-2 text-right">상태</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-blue-100">
+                {analysis.gradeRows.map((row) => (
+                  <tr key={row.grade} className="text-sm font-bold text-slate-800">
+                    <td className="px-3 py-2 text-slate-950">{row.grade}등급</td>
+                    <td className="px-3 py-2 text-xs text-slate-500">
+                      누적 {row.cumulativeTopPercent}%
+                      {usesRankModel ? ` · ${row.cutoffRank}등까지` : ""}
+                    </td>
+                    <td className="px-3 py-2 text-right text-slate-700">
+                      {row.cumulativeTopPercent === 100
+                        ? "-"
+                        : `${round(row.cutoffCompositeScore, 1)}점`}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <span
+                        className={[
+                          "inline-flex h-7 items-center gap-1 rounded-none border px-2 text-[11px] font-bold",
+                          statusClass(row.status),
+                        ].join(" ")}
+                      >
+                        {row.status === "현재 점수 충족" ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : row.status === "어려움" ? (
+                          <CircleAlert className="h-3.5 w-3.5" />
+                        ) : null}
+                        {row.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Panel>
 

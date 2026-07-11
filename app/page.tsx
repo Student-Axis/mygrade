@@ -165,6 +165,18 @@ export default function InputPage() {
   ];
   const completedStepCount = requiredSteps.filter((step) => step.done).length;
   const progressPercent = (completedStepCount / requiredSteps.length) * 100;
+  const sortedFriendSamples = input.friendSamples
+    .map((sample, index) => ({ sample, index }))
+    .sort(
+      (a, b) => {
+        const scoreGap =
+          b.sample.midtermScore +
+          b.sample.finalScore -
+          (a.sample.midtermScore + a.sample.finalScore);
+
+        return scoreGap === 0 ? a.index - b.index : scoreGap;
+      },
+    );
   const sectionStatus = {
     subject:
       input.subject.trim() === ""
@@ -501,7 +513,7 @@ export default function InputPage() {
               </div>
             ) : input.friendSamples.length > 0 ? (
               <div className="grid gap-2">
-                {input.friendSamples.map((sample, index) => (
+                {sortedFriendSamples.map(({ sample, index }) => (
                   <div
                     key={`${sample.midtermScore}-${sample.finalScore}-${sample.midtermRank ?? "score"}-${index}`}
                     className="flex items-center justify-between gap-2 rounded-none border border-blue-200 bg-white px-3 py-2 shadow-sm"

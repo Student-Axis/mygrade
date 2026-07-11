@@ -78,9 +78,7 @@ export default function AnalysisPage() {
   const { input, analysis } = useGradeModel();
   const usesRankModel = analysis.predictionModel === "rankBayesian";
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
-  const topProbabilities = [...analysis.gradeProbabilities]
-    .sort((a, b) => b.probability - a.probability)
-    .slice(0, 3);
+  const gradeProbabilities = analysis.gradeProbabilities;
 
   if (!analysis.isReady) {
     return (
@@ -184,11 +182,11 @@ export default function AnalysisPage() {
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-base font-bold text-slate-950">추정 등급 분포</h2>
             <span className="text-xs font-bold text-slate-400">
-              상위 3개
+              전체 등급
             </span>
           </div>
           <div className="grid gap-2">
-            {topProbabilities.map((row) => (
+            {gradeProbabilities.map((row) => (
               <div key={row.grade} className="grid gap-1.5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-bold text-slate-800">
