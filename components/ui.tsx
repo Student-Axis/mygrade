@@ -319,14 +319,23 @@ export function getConfidenceTextClass(value: number) {
   return "text-blue-900";
 }
 
-export function ConfidenceMeter({ value }: { value: number }) {
+export function ConfidenceMeter({
+  value,
+  animated = false,
+}: {
+  value: number;
+  animated?: boolean;
+}) {
   const percent = clamp(value, 0, 100);
 
   return (
     <div className="relative h-3 overflow-hidden rounded-none bg-white">
       <div className="absolute inset-0 bg-[linear-gradient(90deg,#ef4444_0%,#f97316_45%,#2563eb_100%)]" />
       <div
-        className="absolute inset-y-0 right-0 bg-white transition-all"
+        className={[
+          "absolute inset-y-0 right-0 bg-white transition-all",
+          animated ? "duration-700 ease-out" : "",
+        ].join(" ")}
         style={{ left: `${percent}%` }}
       />
     </div>

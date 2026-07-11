@@ -1,11 +1,12 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
@@ -30,8 +31,84 @@ import {
 } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
+function useAnimatedNumber(value: number, duration = 850) {
+  const [animatedValue, setAnimatedValue] = useState(0);
+  const animatedValueRef = useRef(0);
+
+  useEffect(() => {
+    let animationFrame = 0;
+    const startedAt = performance.now();
+    const from = animatedValueRef.current;
+    const difference = value - from;
+
+    const animate = (now: number) => {
+      const progress = clamp((now - startedAt) / duration, 0, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      const nextValue = from + difference * eased;
+
+      animatedValueRef.current = nextValue;
+      setAnimatedValue(nextValue);
+
+      if (progress < 1) {
+        animationFrame = requestAnimationFrame(animate);
+      }
+    };
+
+    animationFrame = requestAnimationFrame(animate);
+
+    return () => cancelAnimationFrame(animationFrame);
+  }, [duration, value]);
+
+  return animatedValue;
+}
+
+function AnimatedPercent({
+  value,
+  digits = 0,
+}: {
+  value: number;
+  digits?: number;
+}) {
+  const animatedValue = useAnimatedNumber(value);
+
+  return <>{round(animatedValue, digits).toFixed(digits)}%</>;
+}
+
+function AnimatedPercentBar({ value }: { value: number }) {
+  const animatedValue = useAnimatedNumber(clamp(value, 0, 100), 950);
+
+  return (
+    <div className="h-2 overflow-hidden rounded-none bg-white">
+      <div
+        className="h-full rounded-none bg-blue-900"
+        style={{ width: `${clamp(animatedValue, 0, 100)}%` }}
+      />
+    </div>
+  );
+}
+
 export default function AnalysisPage() {
   const { input, analysis, sharedSamplesHidden } = useGradeModel();
+  const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
+  const distributionShape = useMemo(() => {
+    const rawShape = analysis.distribution.map((point, index, points) => {
+      const previous = points[Math.max(0, index - 1)]?.percentile ?? point.percentile;
+      const next =
+        points[Math.min(points.length - 1, index + 1)]?.percentile ?? point.percentile;
+
+      return {
+        score: point.score,
+        density: Math.max(0, next - previous),
+        percentile: point.percentile,
+      };
+    });
+    const maxDensity = Math.max(...rawShape.map((point) => point.density), 1);
+
+    return rawShape.map((point) => ({
+      ...point,
+      density: round((point.density / maxDensity) * 100, 2),
+    }));
+  }, [analysis.distribution]);
 
   if (!analysis.isReady) {
     return (
@@ -90,7 +167,7 @@ export default function AnalysisPage() {
             <div className="rounded-none border border-rose-100 bg-white px-3 py-2 text-right shadow-sm">
               <p className="text-xs font-bold text-rose-500">범위 확률</p>
               <p className="text-2xl font-bold text-rose-600">
-                {analysis.rankRangeConfidence}%
+                <AnimatedPercent value={analysis.rankRangeConfidence} />
               </p>
             </div>
           </div>
@@ -104,13 +181,13 @@ export default function AnalysisPage() {
               <span
                 className={[
                   "text-sm font-bold",
-                  getConfidenceTextClass(analysis.confidencePercent),
+                  getConfidenceTextClass(confidencePercent),
                 ].join(" ")}
               >
-                {Math.round(analysis.confidencePercent)}%
+                <AnimatedPercent value={confidencePercent} />
               </span>
             </div>
-            <ConfidenceMeter value={analysis.confidencePercent} />
+            <ConfidenceMeter value={confidencePercent} animated />
           </div>
         </Panel>
 
@@ -124,11 +201,18 @@ export default function AnalysisPage() {
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={analysis.distribution}
+              <AreaChart
+                data={distributionShape}
                 margin={{ top: 12, right: 12, bottom: 0, left: 4 }}
               >
-                <CartesianGrid stroke="#dbeafe" vertical={false} />
+                <defs>
+                  <linearGradient id="scoreDensityFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563eb" stopOpacity={0.38} />
+                    <stop offset="62%" stopColor="#38bdf8" stopOpacity={0.16} />
+                    <stop offset="100%" stopColor="#ffffff" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#dbeafe" strokeDasharray="4 6" vertical={false} />
                 <XAxis
                   dataKey="score"
                   type="number"
@@ -143,7 +227,6 @@ export default function AnalysisPage() {
                   domain={[0, 100]}
                   ticks={[0, 20, 40, 60, 80, 100]}
                   tick={{ fill: "#64748b", fontSize: 10, fontWeight: 700 }}
-                  tickFormatter={(value) => `${value}%`}
                   tickLine={false}
                   axisLine={{ stroke: "#bfdbfe" }}
                 />
@@ -157,7 +240,19 @@ export default function AnalysisPage() {
                     boxShadow: "0 8px 24px rgba(14,165,233,0.12)",
                   }}
                   formatter={(value) => {
-                    const topPercent = clamp(100 - Number(value ?? 0), 0, 100);
+                    const density = Number(value ?? 0);
+
+                    return [`분포 높이 ${round(density, 1)}`, "점수 분포"];
+                  }}
+                  labelFormatter={(label, payload) => {
+                    const point = payload?.[0]?.payload as
+                      | { percentile?: number }
+                      | undefined;
+                    const topPercent = clamp(
+                      100 - Number(point?.percentile ?? 0),
+                      0,
+                      100,
+                    );
                     const estimatedRank = Math.max(
                       1,
                       Math.min(
@@ -166,12 +261,11 @@ export default function AnalysisPage() {
                       ),
                     );
 
-                    return [
-                      `상위 ${round(topPercent, 1)}% · 약 ${estimatedRank}등`,
-                      "위치",
-                    ];
+                    return `합산 ${round(Number(label), 1)}점 · 상위 ${round(
+                      topPercent,
+                      1,
+                    )}% · 약 ${estimatedRank}등`;
                   }}
-                  labelFormatter={(label) => `합산 ${round(Number(label), 1)}점`}
                 />
                 <ReferenceArea
                   x1={round(
@@ -198,15 +292,24 @@ export default function AnalysisPage() {
                     position: "insideTopRight",
                   }}
                 />
-                <Line
+                <Area
                   type="monotone"
-                  dataKey="percentile"
+                  dataKey="density"
                   stroke="#1d4ed8"
                   strokeWidth={3}
+                  fill="url(#scoreDensityFill)"
+                  fillOpacity={1}
                   dot={false}
-                  activeDot={{ r: 4, fill: "#1d4ed8" }}
+                  activeDot={{
+                    r: 4,
+                    fill: "#1d4ed8",
+                    stroke: "#ffffff",
+                    strokeWidth: 2,
+                  }}
+                  animationDuration={850}
+                  animationEasing="ease-out"
                 />
-              </LineChart>
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </Panel>
@@ -227,15 +330,10 @@ export default function AnalysisPage() {
                     {row.grade}등급
                   </span>
                   <span className="text-sm font-bold text-blue-900">
-                    {round(row.probability, 1)}%
+                    <AnimatedPercent value={row.probability} digits={1} />
                   </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-none bg-white">
-                  <div
-                    className="h-full rounded-none bg-blue-900"
-                    style={{ width: `${clamp(row.probability, 0, 100)}%` }}
-                  />
-                </div>
+                <AnimatedPercentBar value={row.probability} />
                 <p className="text-xs font-bold text-slate-400">
                   {row.fromRank}등~{row.cutoffRank}등
                 </p>
