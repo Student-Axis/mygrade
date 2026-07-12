@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  applicationName: "내등급",
-  title: "내등급",
+  applicationName: "내신등급 전망대",
+  title: "내신등급 전망대",
   description: "중간고사와 기말고사 점수, 표본 데이터를 바탕으로 내신 등급을 추정합니다.",
   manifest: "/manifest.webmanifest",
   verification: {
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "내등급",
+    title: "내신등급 전망대",
   },
   formatDetection: {
     telephone: false,

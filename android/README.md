@@ -1,4 +1,4 @@
-# 내등급 TWA
+# 내신등급 전망대 TWA
 
 이 폴더는 `https://mygrade0.netlify.app` PWA를 Android Trusted Web Activity로 감싸는 프로젝트입니다.
 

@@ -9,12 +9,12 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MyGrade">
+        android:theme="@style/Theme.GradeObservatory">
 
         <activity
             android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:exported="true"
-            android:theme="@style/Theme.MyGrade.Launcher">
+            android:theme="@style/Theme.GradeObservatory.Launcher">
 
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"

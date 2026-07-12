@@ -37,8 +37,12 @@ export function AppFrame({
                 내
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-bold text-blue-900">내등급</span>
-                <span className="block truncate text-xs font-semibold text-slate-500">MyGrade</span>
+                <span className="block text-sm font-bold text-blue-900">
+                  내신등급 전망대
+                </span>
+                <span className="block truncate text-xs font-semibold text-slate-500">
+                  Grade Observatory
+                </span>
               </span>
             </Link>
             {action}

@@ -3,7 +3,7 @@ import { Panel, PrimaryLink } from "@/components/ui";
 
 export default function OfflinePage() {
   return (
-    <AppFrame title="오프라인" subtitle="MyGrade">
+    <AppFrame title="오프라인" subtitle="내신등급 전망대">
       <div className="grid gap-4">
         <Panel className="bg-white/80">
           <h2 className="text-3xl font-bold tracking-normal text-slate-950">

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MyGradeTwa"
+rootProject.name = "GradeObservatoryTwa"
 include ":app"
