@@ -1545,8 +1545,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
 
     const percentileBelowCutoff = 1 - boundary.cumulativeTopPercent / 100;
     const cutoffCompositeScore = clamp(
-      scoreAtPercentile(percentileBelowCutoff * 100, percentileCurve) +
-        confidence95Score / 2,
+      scoreAtPercentile(percentileBelowCutoff * 100, percentileCurve),
       0,
       100,
     );
@@ -1560,11 +1559,11 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
       cutoffCompositeScore,
       requiredFinalScore,
       status:
-        requiredFinalScore > 100
+        rank <= boundary.cutoffRank
+          ? ("현재 점수 충족" as const)
+          : requiredFinalScore > 100
           ? ("어려움" as const)
-          : requiredFinalScore <= myFinalScore
-            ? ("현재 점수 충족" as const)
-            : ("추가 필요" as const),
+          : ("추가 필요" as const),
     };
   });
 
