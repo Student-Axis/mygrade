@@ -458,6 +458,72 @@ function getInverseNormalPriorAnchors(center: number, spread: number) {
   }));
 }
 
+function erf(value: number) {
+  const sign = value < 0 ? -1 : 1;
+  const x = Math.abs(value);
+  const a1 = 0.254829592;
+  const a2 = -0.284496736;
+  const a3 = 1.421413741;
+  const a4 = -1.453152027;
+  const a5 = 1.061405429;
+  const p = 0.3275911;
+  const t = 1 / (1 + p * x);
+  const y =
+    1 -
+    (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) *
+      t *
+      Math.exp(-x * x));
+
+  return sign * y;
+}
+
+function normalCdf(value: number, average: number, sd: number) {
+  const safeSd = Math.max(sd, 0.1);
+  const z = (value - average) / (safeSd * Math.SQRT2);
+
+  return clamp(0.5 * (1 + erf(z)), 0, 1);
+}
+
+function getNormalPercentileAnchors(average: number, sd: number) {
+  const safeAverage = clamp(average, 0, 100);
+  const safeSd = clamp(sd, 3, 40);
+
+  return Array.from({ length: 101 }, (_, score) => ({
+    score,
+    percentile: normalCdf(score, safeAverage, safeSd) * 100,
+    weight: score === 0 || score === 100 ? 0.8 : 1.4,
+  }));
+}
+
+function blendWithNormalCurve({
+  baseCurve,
+  normalCurve,
+  sampleSize,
+}: {
+  baseCurve: PercentileAnchor[];
+  normalCurve: PercentileAnchor[];
+  sampleSize: number;
+}) {
+  const sampleDamping = clamp(sampleSize / (sampleSize + 8), 0, 0.62);
+  const baseWeight = 0.46 - sampleDamping * 0.18;
+
+  return normalizePercentileAnchors(
+    baseCurve.map((anchor) => {
+      const normalPercentile = percentileAtScore(anchor.score, normalCurve);
+      const middleTrust = 1 - Math.abs(normalPercentile - 50) / 50;
+      const normalWeight = clamp(baseWeight + middleTrust * 0.18, 0.24, 0.56);
+
+      return {
+        ...anchor,
+        percentile:
+          anchor.percentile * (1 - normalWeight) +
+          normalPercentile * normalWeight,
+        weight: anchor.weight + normalWeight,
+      };
+    }),
+  );
+}
+
 function smoothPercentileCurveWithAnchors({
   priorAnchors,
   sampleAnchors,
@@ -510,12 +576,14 @@ function buildPercentileCurve({
   compositeAverage,
   compositeSd,
   predictionModel,
+  useNormalStats,
 }: {
   friendSamples: FriendSample[];
   courseStudentCount: number;
   compositeAverage: number;
   compositeSd: number;
   predictionModel: PredictionModel;
+  useNormalStats: boolean;
 }) {
   const spread = clamp(Math.max(compositeSd, 6), 4, 26);
   const priorAnchors = getInverseNormalPriorAnchors(compositeAverage, spread);
@@ -541,10 +609,18 @@ function buildPercentileCurve({
     });
   });
 
-  return smoothPercentileCurveWithAnchors({
+  const baseCurve = smoothPercentileCurveWithAnchors({
     priorAnchors,
     sampleAnchors,
     spread,
+  });
+
+  if (!useNormalStats) return baseCurve;
+
+  return blendWithNormalCurve({
+    baseCurve,
+    normalCurve: getNormalPercentileAnchors(compositeAverage, compositeSd),
+    sampleSize: friendSamples.length,
   });
 }
 
@@ -1285,6 +1361,18 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const rankedFriendSamples = getRankedFriendSamples(friendSamples);
   const sampleScores = sanitizeScores(friendSamples.map((sample) => sample.finalScore));
   const sampleSize = friendSamples.length;
+  const midtermAverageInput = toNumberOrNull(input.midtermAverage);
+  const midtermSdInput = toNumberOrNull(input.midtermSd);
+  const hasMidtermStats = midtermAverageInput !== null && midtermSdInput !== null;
+  const sampleMidtermScores = sanitizeScores(
+    friendSamples.map((sample) => sample.midtermScore),
+  );
+  const derivedMidtermAverage =
+    sampleMidtermScores.length > 0 ? mean(sampleMidtermScores) : 50;
+  const derivedMidtermSd =
+    sampleMidtermScores.length >= 2
+      ? Math.max(sampleStandardDeviation(sampleMidtermScores), 6)
+      : 15;
   const myMidtermRankValue = Number(input.midtermRank);
   const hasMyMidtermRank =
     input.midtermRank.trim() !== "" &&
@@ -1296,20 +1384,17 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     toNumberOrNull(input.courseStudentCount) === null ? "수강자 수" : "",
     toNumberOrNull(input.myMidtermScore) === null ? "내 중간 점수" : "",
     usesRankModel && !hasMyMidtermRank ? "내 중간 등수" : "",
-    toNumberOrNull(input.midtermAverage) === null ? "중간 평균" : "",
-    toNumberOrNull(input.midtermSd) === null ? "중간 표준편차" : "",
     sampleSize === 0 ? "친구 추적 표본" : "",
     toNumberOrNull(input.myFinalScore) === null ? "내 기말 점수" : "",
   ].filter(Boolean);
   const isReady = missingFields.length === 0;
   const myMidtermScore = fallbackNumber(input.myMidtermScore, 0);
-  const midtermAverage = fallbackNumber(input.midtermAverage, 0);
-  const midtermSd = fallbackNumber(input.midtermSd, 10);
+  const midtermAverage = midtermAverageInput ?? derivedMidtermAverage;
+  const midtermSd = midtermSdInput ?? derivedMidtermSd;
   const myFinalScore = fallbackNumber(input.myFinalScore, 0);
   const canCheckConsistency =
     toNumberOrNull(input.courseStudentCount) !== null &&
-    toNumberOrNull(input.midtermAverage) !== null &&
-    toNumberOrNull(input.midtermSd) !== null;
+    hasMidtermStats;
   const sampleRankBuckets = getSampleRankBuckets(
     rankedFriendSamples,
     courseStudentCount,
@@ -1364,6 +1449,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     compositeAverage,
     compositeSd,
     predictionModel,
+    useNormalStats: hasMidtermStats,
   });
   const myPercentileBelow = percentileAtScore(myCompositeScore, percentileCurve);
   const zScore = (myPercentileBelow - 50) / 50;

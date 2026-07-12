@@ -34,7 +34,8 @@ export function useGradeModel() {
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
         const hiddenSaved = window.localStorage.getItem(SHARED_SAMPLES_HIDDEN_KEY);
-        const sharedData = new URLSearchParams(window.location.search).get("share");
+        const searchParams = new URLSearchParams(window.location.search);
+        const sharedData = searchParams.get("s") ?? searchParams.get("share");
         const sharedInput = sharedData ? decodeSharedGradeInput(sharedData) : null;
         let nextInput = DEFAULT_GRADE_INPUT;
 

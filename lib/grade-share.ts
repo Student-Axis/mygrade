@@ -14,7 +14,7 @@ import type {
 } from "./grade-analysis";
 
 export type SharedGradeInput = {
-  version: 1;
+  version: 1 | 2;
   subject: string;
   gradeScale: GradeScale;
   predictionModel: PredictionModel;
@@ -98,13 +98,92 @@ function toFriendSamples(value: unknown): FriendSample[] {
     );
 }
 
+function compactNumericInput(value: NumericInput) {
+  return value === "" ? null : value;
+}
+
+function toCompactPredictionModel(value: PredictionModel) {
+  return value === "rankBayesian" ? "r" : "s";
+}
+
+function fromCompactPredictionModel(value: unknown) {
+  if (value === "r") return "rankBayesian";
+  if (value === "s") return "scoreBayesian";
+
+  return normalizePredictionModel(value);
+}
+
+function toCompactDifficultyModel(value: DifficultyModel) {
+  return value === "easyExam" ? "e" : "h";
+}
+
+function fromCompactDifficultyModel(value: unknown) {
+  if (value === "e") return "easyExam";
+  if (value === "h") return "hardExam";
+
+  return normalizeDifficultyModel(value);
+}
+
+function pickCompactSharedGradeInput(input: GradeInput) {
+  return [
+    2,
+    input.subject,
+    input.gradeScale,
+    toCompactPredictionModel(input.predictionModel),
+    toCompactDifficultyModel(input.difficultyModel),
+    compactNumericInput(input.courseStudentCount),
+    compactNumericInput(input.midtermAverage),
+    compactNumericInput(input.midtermSd),
+    input.friendSamples.map((sample) =>
+      typeof sample.midtermRank === "number"
+        ? [sample.midtermScore, sample.finalScore, sample.midtermRank]
+        : [sample.midtermScore, sample.finalScore],
+    ),
+  ];
+}
+
 export function encodeSharedGradeInput(input: GradeInput) {
-  return encodeBase64Url(JSON.stringify(pickSharedGradeInput(input)));
+  return encodeBase64Url(JSON.stringify(pickCompactSharedGradeInput(input)));
+}
+
+function decodeCompactSharedGradeInput(raw: unknown[]): SharedGradeInput {
+  return {
+    version: 2,
+    subject: typeof raw[1] === "string" ? raw[1] : "",
+    gradeScale: toGradeScale(raw[2]),
+    predictionModel: fromCompactPredictionModel(raw[3]),
+    difficultyModel: fromCompactDifficultyModel(raw[4]),
+    courseStudentCount: toNumericInput(raw[5]),
+    midtermAverage: toNumericInput(raw[6]),
+    midtermSd: toNumericInput(raw[7]),
+    friendSamples: Array.isArray(raw[8])
+      ? raw[8]
+          .filter((sample): sample is unknown[] => Array.isArray(sample))
+          .map((sample) => ({
+            midtermScore: Number(sample[0]),
+            finalScore: Number(sample[1]),
+            midtermRank: Number.isFinite(Number(sample[2]))
+              ? Number(sample[2])
+              : undefined,
+          }))
+          .filter(
+            (sample) =>
+              Number.isFinite(sample.midtermScore) &&
+              Number.isFinite(sample.finalScore),
+          )
+      : [],
+  };
 }
 
 export function decodeSharedGradeInput(encoded: string): SharedGradeInput | null {
   try {
-    const raw = JSON.parse(decodeBase64Url(encoded)) as Record<string, unknown>;
+    const raw = JSON.parse(decodeBase64Url(encoded)) as Record<string, unknown> | unknown[];
+
+    if (Array.isArray(raw) && raw[0] === 2) {
+      return decodeCompactSharedGradeInput(raw);
+    }
+
+    if (Array.isArray(raw)) return null;
 
     return {
       version: 1,
@@ -127,7 +206,7 @@ export function decodeSharedGradeInput(encoded: string): SharedGradeInput | null
 export function buildShareUrl(input: GradeInput) {
   const url = new URL(window.location.origin);
 
-  url.searchParams.set("share", encodeSharedGradeInput(input));
+  url.searchParams.set("s", encodeSharedGradeInput(input));
 
   return url.toString();
 }

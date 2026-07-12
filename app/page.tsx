@@ -384,7 +384,7 @@ export default function InputPage() {
             <NumberField
               id="midterm-average"
               className={highlightedInputId === "midterm-average" ? "ring-2 ring-rose-400" : ""}
-              label="평균"
+              label="평균 선택"
               value={input.midtermAverage}
               min={0}
               max={100}
@@ -393,7 +393,7 @@ export default function InputPage() {
             <NumberField
               id="midterm-sd"
               className={highlightedInputId === "midterm-sd" ? "ring-2 ring-rose-400" : ""}
-              label="표준편차"
+              label="표준편차 선택"
               value={input.midtermSd}
               min={1}
               max={40}
