@@ -26,7 +26,7 @@ export function Panel({
     <section
       id={id}
       className={[
-        "relative rounded-none border border-blue-200/80 bg-white/90 p-4 shadow-[0_8px_22px_rgba(30,64,175,0.06)]",
+        "relative min-w-0 rounded-none border border-blue-200/80 bg-white/90 p-3 shadow-[0_8px_22px_rgba(30,64,175,0.06)] sm:p-4",
         className,
       ].join(" ")}
     >

@@ -55,7 +55,7 @@ export function AppFrame({
           </div>
         </header>
 
-        <div className="relative px-0 pb-36 pt-3 sm:px-4 sm:pt-4">{children}</div>
+        <div className="relative px-3 pb-36 pt-3 sm:px-4 sm:pt-4">{children}</div>
 
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-blue-200 bg-white px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2.5 shadow-[0_-14px_30px_rgba(30,64,175,0.18)]">
           <div className="grid w-full grid-cols-3 gap-2 sm:mx-auto sm:max-w-3xl">

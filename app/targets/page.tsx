@@ -31,6 +31,7 @@ import {
   clamp,
   getPredictionModelLabel,
   round,
+  type FriendSample,
 } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
@@ -102,11 +103,37 @@ function statusClass(status: string) {
   return "border-blue-200 bg-white/70 text-blue-900";
 }
 
+function getCompositeSampleScores(samples: FriendSample[]) {
+  return samples
+    .map((sample) => (sample.midtermScore + sample.finalScore) / 2)
+    .filter(Number.isFinite)
+    .map((score) => clamp(score, 0, 100));
+}
+
+function getObservedDensity(score: number, sampleScores: number[]) {
+  if (sampleScores.length === 0) return 0;
+
+  const sortedScores = [...sampleScores].sort((a, b) => a - b);
+  const gaps = sortedScores
+    .slice(1)
+    .map((sampleScore, index) => sampleScore - sortedScores[index])
+    .filter((gap) => gap > 0);
+  const medianGap = gaps.length > 0 ? gaps[Math.floor(gaps.length / 2)] : 2.5;
+  const bandwidth = clamp(medianGap * 1.45, 1.8, 7.5);
+
+  return sampleScores.reduce((sum, sampleScore) => {
+    const distance = (score - sampleScore) / bandwidth;
+
+    return sum + Math.exp(-(distance ** 2) / 2);
+  }, 0);
+}
+
 export default function TargetsPage() {
   const { input, analysis } = useGradeModel();
   const usesRankModel = analysis.predictionModel === "rankBayesian";
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
   const distributionShape = useMemo(() => {
+    const sampleCompositeScores = getCompositeSampleScores(input.friendSamples);
     const rawShape = analysis.distribution.map((point, index, points) => {
       const previous = points[Math.max(0, index - 1)]?.percentile ?? point.percentile;
       const next =
@@ -114,7 +141,8 @@ export default function TargetsPage() {
 
       return {
         score: point.score,
-        density: Math.max(0, next - previous),
+        curveDensity: Math.max(0, next - previous),
+        observedDensity: getObservedDensity(point.score, sampleCompositeScores),
         percentile: point.percentile,
       };
     });
@@ -122,22 +150,51 @@ export default function TargetsPage() {
       const from = Math.max(0, index - 4);
       const to = Math.min(points.length - 1, index + 4);
       const nearbyPoints = points.slice(from, to + 1);
-      const density =
-        nearbyPoints.reduce((sum, nearbyPoint) => sum + nearbyPoint.density, 0) /
+      const curveDensity =
+        nearbyPoints.reduce((sum, nearbyPoint) => sum + nearbyPoint.curveDensity, 0) /
+        nearbyPoints.length;
+      const observedDensity =
+        nearbyPoints.reduce((sum, nearbyPoint) => sum + nearbyPoint.observedDensity, 0) /
         nearbyPoints.length;
 
       return {
         ...point,
-        density,
+        curveDensity,
+        observedDensity,
       };
     });
-    const maxDensity = Math.max(...smoothedShape.map((point) => point.density), 1);
+    const maxCurveDensity = Math.max(
+      ...smoothedShape.map((point) => point.curveDensity),
+      1,
+    );
+    const maxObservedDensity = Math.max(
+      ...smoothedShape.map((point) => point.observedDensity),
+      0,
+    );
+    const observedWeight =
+      sampleCompositeScores.length === 0
+        ? 0
+        : clamp(sampleCompositeScores.length / (sampleCompositeScores.length + 3), 0.34, 0.76);
+    const combinedShape = smoothedShape.map((point) => {
+      const curveDensity = (point.curveDensity / maxCurveDensity) * 100;
+      const observedDensity =
+        maxObservedDensity > 0 ? (point.observedDensity / maxObservedDensity) * 100 : 0;
 
-    return smoothedShape.map((point) => ({
+      return {
+        ...point,
+        density:
+          observedWeight > 0
+            ? curveDensity * (1 - observedWeight) + observedDensity * observedWeight
+            : curveDensity,
+      };
+    });
+    const maxDensity = Math.max(...combinedShape.map((point) => point.density), 1);
+
+    return combinedShape.map((point) => ({
       ...point,
       density: round((point.density / maxDensity) * 100, 2),
     }));
-  }, [analysis.distribution]);
+  }, [analysis.distribution, input.friendSamples]);
   const possibleGradeRanges = useMemo(() => {
     const probabilityByGrade = new Map(
       analysis.gradeProbabilities.map((row) => [row.grade, row.probability]),
@@ -212,13 +269,13 @@ export default function TargetsPage() {
       <div className="grid gap-4">
         {currentGradeRow ? (
           <Panel>
-            <div className="flex items-center gap-3">
+            <div className="flex items-start gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-none bg-blue-900 text-white">
                 <Target className="h-5 w-5" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-bold text-blue-900">현재 점수 위치</p>
-                <p className="text-lg font-bold text-slate-950">
+                <p className="break-keep text-base font-bold leading-snug text-slate-950 sm:text-lg">
                   {usesRankModel
                     ? `${analysis.rankRangeStart}~${analysis.rankRangeEnd}등 · `
                     : ""}
@@ -235,29 +292,29 @@ export default function TargetsPage() {
         <Panel id="targets" className="scroll-mt-28">
           <SectionTitle title="등급별 추정 컷" />
           <div className="overflow-x-auto rounded-none border border-blue-200 bg-white">
-            <table className="w-full min-w-[34rem] border-collapse text-left">
+            <table className="w-full min-w-[29rem] border-collapse text-left sm:min-w-[34rem]">
               <thead className="bg-blue-50/80 text-xs font-bold text-slate-500">
                 <tr>
-                  <th className="px-3 py-2">등급</th>
-                  <th className="px-3 py-2">범위</th>
-                  <th className="px-3 py-2 text-right">추정 컷</th>
-                  <th className="px-3 py-2 text-right">상태</th>
+                  <th className="px-2 py-2 sm:px-3">등급</th>
+                  <th className="px-2 py-2 sm:px-3">범위</th>
+                  <th className="px-2 py-2 text-right sm:px-3">추정 컷</th>
+                  <th className="px-2 py-2 text-right sm:px-3">상태</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-blue-100">
                 {analysis.gradeRows.map((row) => (
                   <tr key={row.grade} className="text-sm font-bold text-slate-800">
-                    <td className="px-3 py-2 text-slate-950">{row.grade}등급</td>
-                    <td className="px-3 py-2 text-xs text-slate-500">
+                    <td className="px-2 py-2 text-slate-950 sm:px-3">{row.grade}등급</td>
+                    <td className="px-2 py-2 text-xs text-slate-500 sm:px-3">
                       누적 {row.cumulativeTopPercent}%
                       {usesRankModel ? ` · ${row.cutoffRank}등까지` : ""}
                     </td>
-                    <td className="px-3 py-2 text-right text-slate-700">
+                    <td className="px-2 py-2 text-right text-slate-700 sm:px-3">
                       {row.cumulativeTopPercent === 100
                         ? "-"
                         : `${round(row.cutoffCompositeScore, 1)}점`}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-2 py-2 text-right sm:px-3">
                       <span
                         className={[
                           "inline-flex h-7 items-center gap-1 rounded-none border px-2 text-[11px] font-bold",
@@ -280,7 +337,7 @@ export default function TargetsPage() {
         </Panel>
 
         <Panel id="distribution" className="order-first scroll-mt-28">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-950">역정규 점수 분위</h2>
             <span className="text-xs font-bold text-slate-400">
               {getPredictionModelLabel(analysis.predictionModel)}
@@ -296,11 +353,11 @@ export default function TargetsPage() {
               </span>
             ))}
           </div>
-          <div className="h-64">
+          <div className="h-64 min-w-0 overflow-hidden">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={distributionShape}
-                margin={{ top: 12, right: 12, bottom: 0, left: 4 }}
+                margin={{ top: 12, right: 8, bottom: 0, left: 0 }}
               >
                 <defs>
                   <linearGradient id="detailScoreDensityFill" x1="0" y1="0" x2="0" y2="1">
@@ -320,7 +377,7 @@ export default function TargetsPage() {
                   axisLine={{ stroke: "#bfdbfe" }}
                 />
                 <YAxis
-                  width={44}
+                  width={34}
                   domain={[0, 100]}
                   ticks={[0, 20, 40, 60, 80, 100]}
                   tick={{ fill: "#64748b", fontSize: 10, fontWeight: 700 }}
