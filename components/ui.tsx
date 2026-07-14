@@ -8,7 +8,6 @@ import {
   PREDICTION_MODEL_OPTIONS,
   clamp,
   type DifficultyModel,
-  type GradeScale,
   type NumericInput,
   type PredictionModel,
 } from "@/lib/grade-analysis";
@@ -183,44 +182,6 @@ export function NumberField({
         ].join(" ")}
       />
     </label>
-  );
-}
-
-export function GradeScaleSwitch({
-  value,
-  onChange,
-}: {
-  value: GradeScale;
-  onChange: (value: GradeScale) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      <span className="text-sm font-bold text-slate-700">등급제</span>
-      <div className="grid h-12 grid-cols-2 border border-blue-200 bg-white/70 p-1">
-        {[
-          { value: "5" as const, label: "5등급제" },
-          { value: "9" as const, label: "9등급제" },
-        ].map((option) => {
-          const active = value === option.value;
-
-          return (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => onChange(option.value)}
-              className={[
-                "text-sm font-bold transition",
-                active
-                  ? "bg-blue-900 text-white shadow-sm"
-                  : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
-              ].join(" ")}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 

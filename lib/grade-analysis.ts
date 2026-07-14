@@ -10,7 +10,7 @@ type RankedFriendSample = FriendSample & {
   midtermRank: number;
 };
 
-export type GradeScale = "5" | "9";
+export type GradeScale = "5";
 export type PredictionModel = "rankBayesian" | "scoreBayesian";
 export type DifficultyModel = "easyExam" | "hardExam";
 
@@ -137,7 +137,7 @@ type PercentileAnchor = {
 
 export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
-  gradeScale: "9",
+  gradeScale: "5",
   predictionModel: "rankBayesian",
   difficultyModel: "easyExam",
   courseStudentCount: "",
@@ -149,18 +149,6 @@ export const DEFAULT_GRADE_INPUT: GradeInput = {
   myFinalScore: "",
 };
 
-export const NINE_GRADE_BOUNDARIES: GradeBoundary[] = [
-  { grade: 1, cumulativeTopPercent: 4 },
-  { grade: 2, cumulativeTopPercent: 11 },
-  { grade: 3, cumulativeTopPercent: 23 },
-  { grade: 4, cumulativeTopPercent: 40 },
-  { grade: 5, cumulativeTopPercent: 60 },
-  { grade: 6, cumulativeTopPercent: 77 },
-  { grade: 7, cumulativeTopPercent: 89 },
-  { grade: 8, cumulativeTopPercent: 96 },
-  { grade: 9, cumulativeTopPercent: 100 },
-];
-
 export const FIVE_GRADE_BOUNDARIES: GradeBoundary[] = [
   { grade: 1, cumulativeTopPercent: 10 },
   { grade: 2, cumulativeTopPercent: 34 },
@@ -170,7 +158,9 @@ export const FIVE_GRADE_BOUNDARIES: GradeBoundary[] = [
 ];
 
 export function getGradeBoundaries(gradeScale: GradeScale) {
-  return gradeScale === "5" ? FIVE_GRADE_BOUNDARIES : NINE_GRADE_BOUNDARIES;
+  void gradeScale;
+
+  return FIVE_GRADE_BOUNDARIES;
 }
 
 export const PREDICTION_MODEL_OPTIONS: Array<{

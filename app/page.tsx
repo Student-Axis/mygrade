@@ -8,15 +8,17 @@ import {
   Check,
   Link2,
   LockKeyhole,
+  LogIn,
+  LogOut,
   Plus,
   RotateCcw,
   Users,
   X,
 } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
+import { DocumentWorkspace } from "@/components/document-workspace";
 import {
   DifficultyModelSwitch,
-  GradeScaleSwitch,
   NumberField,
   PredictionModelSwitch,
   PrimaryLink,
@@ -124,6 +126,10 @@ export default function InputPage() {
     analysis,
     shareImported,
     sharedSamplesHidden,
+    user,
+    authReady,
+    signInWithGoogle,
+    signOutAccount,
   } = useGradeModel();
   const [friendDraft, setFriendDraft] = useState({
     midtermScore: "",
@@ -301,10 +307,38 @@ export default function InputPage() {
         subtitle={input.subject || undefined}
         reportsReady={analysis.isReady}
         action={
-          <SoftButton onClick={resetInput}>
-            <RotateCcw className="mr-1.5 h-4 w-4" />
-            초기화
-          </SoftButton>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link
+              href="/documents"
+              className="inline-flex h-8 items-center rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-900 transition hover:bg-blue-100"
+            >
+              문서함
+            </Link>
+            {!user ? (
+              <button
+                type="button"
+                onClick={signInWithGoogle}
+                disabled={!authReady}
+                className="inline-flex h-8 items-center gap-1 rounded-md bg-blue-900 px-2.5 text-xs font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                {authReady ? "Google 로그인" : "준비 중"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={signOutAccount}
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-900 transition hover:bg-blue-100"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                로그아웃
+              </button>
+            )}
+            <SoftButton onClick={resetInput}>
+              <RotateCcw className="mr-1.5 h-4 w-4" />
+              초기화
+            </SoftButton>
+          </div>
         }
       >
       <div className="grid gap-4">
@@ -323,11 +357,7 @@ export default function InputPage() {
               value={input.subject}
               onChange={(value) => updateInput("subject", value)}
             />
-            <GradeScaleSwitch
-              value={input.gradeScale}
-              onChange={(value) => updateInput("gradeScale", value)}
-            />
-            <div className="sm:col-span-2">
+            <div>
               <PredictionModelSwitch
                 value={input.predictionModel}
                 onChange={(value) => updateInput("predictionModel", value)}

@@ -74,7 +74,9 @@ function toNumericInput(value: unknown): NumericInput {
 }
 
 function toGradeScale(value: unknown): GradeScale {
-  return value === "5" ? "5" : "9";
+  void value;
+
+  return "5";
 }
 
 function toFriendSamples(value: unknown): FriendSample[] {
