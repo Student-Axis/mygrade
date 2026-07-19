@@ -52,7 +52,7 @@ export type GradeTargetRow = GradeBoundary & {
   cutoffRank: number;
   cutoffCompositeScore: number;
   requiredFinalScore: number;
-  status: "현재 점수 충족" | "추가 필요" | "어려움" | "도달 가능";
+  status: "충족" | "어려움" | "불가능";
 };
 
 export type HistogramBin = {
@@ -1529,7 +1529,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
         ...boundary,
         cutoffCompositeScore: 0,
         requiredFinalScore: 0,
-        status: "도달 가능" as const,
+        status: "충족" as const,
       };
     }
 
@@ -1550,10 +1550,10 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
       requiredFinalScore,
       status:
         rank <= boundary.cutoffRank
-          ? ("현재 점수 충족" as const)
+          ? ("충족" as const)
           : requiredFinalScore > 100
-          ? ("어려움" as const)
-          : ("추가 필요" as const),
+          ? ("불가능" as const)
+          : ("어려움" as const),
     };
   });
 

@@ -92,15 +92,15 @@ function AnimatedPercentBar({ value }: { value: number }) {
 }
 
 function statusClass(status: string) {
-  if (status === "현재 점수 충족") {
+  if (status === "충족") {
     return "border-emerald-100 bg-emerald-50 text-emerald-700";
   }
 
-  if (status === "어려움") {
+  if (status === "불가능") {
     return "border-rose-100 bg-rose-50 text-rose-700";
   }
 
-  return "border-blue-200 bg-white/70 text-blue-900";
+  return "border-amber-200 bg-amber-50 text-amber-700";
 }
 
 function getCompositeSampleScores(samples: FriendSample[]) {
@@ -321,9 +321,9 @@ export default function TargetsPage() {
                           statusClass(row.status),
                         ].join(" ")}
                       >
-                        {row.status === "현재 점수 충족" ? (
+                        {row.status === "충족" ? (
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : row.status === "어려움" ? (
+                        ) : row.status === "불가능" ? (
                           <CircleAlert className="h-3.5 w-3.5" />
                         ) : null}
                         {row.status}
