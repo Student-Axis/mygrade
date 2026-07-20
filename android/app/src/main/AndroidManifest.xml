@@ -12,7 +12,8 @@
         android:theme="@style/Theme.GradeObservatory">
 
         <activity
-            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:name=".MyLauncherActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
             android:theme="@style/Theme.GradeObservatory.Launcher">
 
