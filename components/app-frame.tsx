@@ -16,12 +16,14 @@ export function AppFrame({
   subtitle,
   children,
   action,
+  headerEnd,
   reportsReady = true,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   action?: ReactNode;
+  headerEnd?: ReactNode;
   reportsReady?: boolean;
 }) {
   const pathname = usePathname();
@@ -56,6 +58,7 @@ export function AppFrame({
                 <p className="mt-1 truncate text-sm font-medium text-slate-500">{subtitle}</p>
               ) : null}
             </div>
+            {headerEnd ? <div className="shrink-0">{headerEnd}</div> : null}
           </div>
         </header>
 

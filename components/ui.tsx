@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import {
-  DIFFICULTY_MODEL_OPTIONS,
   PREDICTION_MODEL_OPTIONS,
   clamp,
-  type DifficultyModel,
   type NumericInput,
   type PredictionModel,
 } from "@/lib/grade-analysis";
@@ -183,6 +181,7 @@ export function SubjectSelect({
         role="combobox"
         aria-autocomplete="list"
         aria-controls={optionListId}
+        aria-expanded={false}
         list={optionListId}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -257,7 +256,7 @@ export function PredictionModelSwitch({
   return (
     <div className="grid gap-2">
       <span className="text-sm font-bold text-slate-700">추정 방식</span>
-      <div className="grid min-h-12 grid-cols-2 border border-blue-200 bg-white/70 p-1">
+      <div className="grid min-h-12 grid-cols-3 border border-blue-200 bg-white/70 p-1">
         {PREDICTION_MODEL_OPTIONS.map((option) => {
           const active = value === option.value;
 
@@ -278,41 +277,9 @@ export function PredictionModelSwitch({
           );
         })}
       </div>
-    </div>
-  );
-}
-
-export function DifficultyModelSwitch({
-  value,
-  onChange,
-}: {
-  value: DifficultyModel;
-  onChange: (value: DifficultyModel) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      <span className="text-sm font-bold text-slate-700">시험 가정</span>
-      <div className="grid min-h-12 grid-cols-2 border border-blue-200 bg-white/70 p-1">
-        {DIFFICULTY_MODEL_OPTIONS.map((option) => {
-          const active = value === option.value;
-
-          return (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => onChange(option.value)}
-              className={[
-                "min-h-10 px-1 text-sm font-bold leading-tight tracking-normal transition",
-                active
-                  ? "bg-blue-900 text-white shadow-sm"
-                  : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
-              ].join(" ")}
-            >
-              {option.shortLabel}
-            </button>
-          );
-        })}
-      </div>
+      <p className="text-xs font-bold text-slate-400">
+        {PREDICTION_MODEL_OPTIONS.find((option) => option.value === value)?.description}
+      </p>
     </div>
   );
 }
@@ -376,16 +343,38 @@ export function ConfidenceMeter({
   const percent = clamp(value, 0, 100);
 
   return (
-    <div className="relative h-3 overflow-hidden rounded-none bg-white">
+    <div
+      role="progressbar"
+      aria-label="리포트 신뢰도"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(percent)}
+      className="relative h-3 overflow-hidden rounded-none bg-white"
+    >
       <div className="absolute inset-0 bg-[linear-gradient(90deg,#ef4444_0%,#f97316_45%,#2563eb_100%)]" />
-      <div
-        className={[
-          "absolute inset-y-0 right-0 bg-white transition-all",
-          animated ? "duration-700 ease-out" : "",
-        ].join(" ")}
-        style={{ left: `${percent}%` }}
-      />
+      {animated ? (
+        <AnimatedConfidenceMask key={percent} percent={percent} />
+      ) : (
+        <div className="absolute inset-y-0 right-0 bg-white" style={{ left: `${percent}%` }} />
+      )}
     </div>
+  );
+}
+
+function AnimatedConfidenceMask({ percent }: { percent: number }) {
+  const [displayPercent, setDisplayPercent] = useState(0);
+
+  useEffect(() => {
+    const animationFrame = requestAnimationFrame(() => setDisplayPercent(percent));
+
+    return () => cancelAnimationFrame(animationFrame);
+  }, [percent]);
+
+  return (
+    <div
+      className="absolute inset-y-0 right-0 bg-white transition-[left] duration-900 ease-out motion-reduce:transition-none"
+      style={{ left: `${displayPercent}%` }}
+    />
   );
 }
 

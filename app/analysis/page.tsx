@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, ShieldCheck } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
+import { LoadingSplash } from "@/components/loading-splash";
 import {
   ConfidenceMeter,
   Panel,
@@ -12,7 +13,6 @@ import {
 } from "@/components/ui";
 import {
   clamp,
-  getDifficultyModelLabel,
   getPredictionModelLabel,
   round,
 } from "@/lib/grade-analysis";
@@ -75,10 +75,11 @@ function CompactProbabilityBar({ value }: { value: number }) {
 }
 
 export default function AnalysisPage() {
-  const { input, analysis } = useGradeModel();
-  const usesRankModel = analysis.predictionModel === "rankBayesian";
+  const { input, analysis, isInitialLoading } = useGradeModel();
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
   const gradeProbabilities = analysis.gradeProbabilities;
+
+  if (isInitialLoading) return <LoadingSplash />;
 
   if (!analysis.isReady) {
     return (
@@ -126,11 +127,9 @@ export default function AnalysisPage() {
                 가능성 {round(analysis.likelyGradeProbability, 0)}% · 합산{" "}
                 {round(analysis.myCompositeScore, 1)}점
               </p>
-              {usesRankModel ? (
-                <p className="mt-1 text-sm font-bold text-slate-500">
-                  추정 등수 {analysis.rankRangeStart}~{analysis.rankRangeEnd}등
-                </p>
-              ) : null}
+              <p className="mt-1 text-sm font-bold text-slate-500">
+                추정 등수 {analysis.rankRangeStart}~{analysis.rankRangeEnd}등
+              </p>
             </div>
             <div className="rounded-none border border-rose-100 bg-white px-3 py-2 text-right shadow-sm">
               <p className="text-xs font-bold text-rose-500">신뢰도</p>
@@ -171,11 +170,7 @@ export default function AnalysisPage() {
             value={getPredictionModelLabel(analysis.predictionModel)}
             tone="green"
           />
-          <StatTile
-            label="시험 가정"
-            value={getDifficultyModelLabel(analysis.difficultyModel)}
-            tone="rose"
-          />
+          <StatTile label="분포" value={getPredictionModelLabel(analysis.predictionModel)} tone="rose" />
         </div>
 
         <Panel>

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AppFrame } from "@/components/app-frame";
+import { LoadingSplash } from "@/components/loading-splash";
 import {
   ConfidenceMeter,
   Panel,
@@ -31,7 +32,6 @@ import {
   clamp,
   getPredictionModelLabel,
   round,
-  type FriendSample,
 } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
@@ -103,37 +103,10 @@ function statusClass(status: string) {
   return "border-amber-200 bg-amber-50 text-amber-700";
 }
 
-function getCompositeSampleScores(samples: FriendSample[]) {
-  return samples
-    .map((sample) => (sample.midtermScore + sample.finalScore) / 2)
-    .filter(Number.isFinite)
-    .map((score) => clamp(score, 0, 100));
-}
-
-function getObservedDensity(score: number, sampleScores: number[]) {
-  if (sampleScores.length === 0) return 0;
-
-  const sortedScores = [...sampleScores].sort((a, b) => a - b);
-  const gaps = sortedScores
-    .slice(1)
-    .map((sampleScore, index) => sampleScore - sortedScores[index])
-    .filter((gap) => gap > 0);
-  const medianGap = gaps.length > 0 ? gaps[Math.floor(gaps.length / 2)] : 2.5;
-  const bandwidth = clamp(medianGap * 1.45, 1.8, 7.5);
-
-  return sampleScores.reduce((sum, sampleScore) => {
-    const distance = (score - sampleScore) / bandwidth;
-
-    return sum + Math.exp(-(distance ** 2) / 2);
-  }, 0);
-}
-
 export default function TargetsPage() {
-  const { input, analysis } = useGradeModel();
-  const usesRankModel = analysis.predictionModel === "rankBayesian";
+  const { input, analysis, isInitialLoading } = useGradeModel();
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
   const distributionShape = useMemo(() => {
-    const sampleCompositeScores = getCompositeSampleScores(input.friendSamples);
     const rawShape = analysis.distribution.map((point, index, points) => {
       const previous = points[Math.max(0, index - 1)]?.percentile ?? point.percentile;
       const next =
@@ -142,7 +115,6 @@ export default function TargetsPage() {
       return {
         score: point.score,
         curveDensity: Math.max(0, next - previous),
-        observedDensity: getObservedDensity(point.score, sampleCompositeScores),
         percentile: point.percentile,
       };
     });
@@ -153,48 +125,21 @@ export default function TargetsPage() {
       const curveDensity =
         nearbyPoints.reduce((sum, nearbyPoint) => sum + nearbyPoint.curveDensity, 0) /
         nearbyPoints.length;
-      const observedDensity =
-        nearbyPoints.reduce((sum, nearbyPoint) => sum + nearbyPoint.observedDensity, 0) /
-        nearbyPoints.length;
 
       return {
         ...point,
         curveDensity,
-        observedDensity,
       };
     });
     const maxCurveDensity = Math.max(
       ...smoothedShape.map((point) => point.curveDensity),
       1,
     );
-    const maxObservedDensity = Math.max(
-      ...smoothedShape.map((point) => point.observedDensity),
-      0,
-    );
-    const observedWeight =
-      sampleCompositeScores.length === 0
-        ? 0
-        : clamp(sampleCompositeScores.length / (sampleCompositeScores.length + 3), 0.34, 0.76);
-    const combinedShape = smoothedShape.map((point) => {
-      const curveDensity = (point.curveDensity / maxCurveDensity) * 100;
-      const observedDensity =
-        maxObservedDensity > 0 ? (point.observedDensity / maxObservedDensity) * 100 : 0;
-
-      return {
-        ...point,
-        density:
-          observedWeight > 0
-            ? curveDensity * (1 - observedWeight) + observedDensity * observedWeight
-            : curveDensity,
-      };
-    });
-    const maxDensity = Math.max(...combinedShape.map((point) => point.density), 1);
-
-    return combinedShape.map((point) => ({
+    return smoothedShape.map((point) => ({
       ...point,
-      density: round((point.density / maxDensity) * 100, 2),
+      density: round((point.curveDensity / maxCurveDensity) * 100, 2),
     }));
-  }, [analysis.distribution, input.friendSamples]);
+  }, [analysis.distribution]);
   const possibleGradeRanges = useMemo(() => {
     const probabilityByGrade = new Map(
       analysis.gradeProbabilities.map((row) => [row.grade, row.probability]),
@@ -223,6 +168,8 @@ export default function TargetsPage() {
   const currentGradeRow = analysis.gradeRows.find(
     (row) => row.grade === analysis.likelyGrade,
   );
+
+  if (isInitialLoading) return <LoadingSplash />;
 
   if (!analysis.isReady) {
     return (
@@ -276,9 +223,7 @@ export default function TargetsPage() {
               <div className="min-w-0">
                 <p className="text-sm font-bold text-blue-900">현재 점수 위치</p>
                 <p className="break-keep text-base font-bold leading-snug text-slate-950 sm:text-lg">
-                  {usesRankModel
-                    ? `${analysis.rankRangeStart}~${analysis.rankRangeEnd}등 · `
-                    : ""}
+                  {analysis.rankRangeStart}~${analysis.rankRangeEnd}등 ·
                   {analysis.likelyGrade}등급 가능성 {round(
                     analysis.likelyGradeProbability,
                     0,
@@ -306,8 +251,8 @@ export default function TargetsPage() {
                   <tr key={row.grade} className="text-sm font-bold text-slate-800">
                     <td className="px-2 py-2 text-slate-950 sm:px-3">{row.grade}등급</td>
                     <td className="px-2 py-2 text-xs text-slate-500 sm:px-3">
-                      누적 {row.cumulativeTopPercent}%
-                      {usesRankModel ? ` · ${row.cutoffRank}등까지` : ""}
+                      비율 {row.ratioPercent}% · 누적 {row.cumulativeTopPercent}%
+                      {` · ${row.cutoffRank}등까지`}
                     </td>
                     <td className="px-2 py-2 text-right text-slate-700 sm:px-3">
                       {row.cumulativeTopPercent === 100
@@ -407,13 +352,6 @@ export default function TargetsPage() {
                       0,
                       100,
                     );
-                    if (!usesRankModel) {
-                      return `합산 ${round(Number(label), 1)}점 · 누적 ${round(
-                        Number(point?.percentile ?? 0),
-                        1,
-                      )}%`;
-                    }
-
                     const estimatedRank = Math.max(
                       1,
                       Math.min(
@@ -506,9 +444,7 @@ export default function TargetsPage() {
                 </div>
                 <AnimatedPercentBar value={row.probability} />
                 <p className="text-xs font-bold text-slate-400">
-                  {usesRankModel
-                    ? `${row.fromRank}등~${row.cutoffRank}등`
-                    : `누적 상위 ${row.cumulativeTopPercent}%까지`}
+                  {`배정 ${row.ratioPercent}% · ${row.fromRank}등~${row.cutoffRank}등`}
                 </p>
               </div>
             ))}

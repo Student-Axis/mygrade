@@ -4,6 +4,7 @@ import Link from "next/link";
 import { LogIn, LogOut } from "lucide-react";
 import { DocumentWorkspace } from "@/components/document-workspace";
 import { AppFrame } from "@/components/app-frame";
+import { LoadingSplash } from "@/components/loading-splash";
 import { useGradeModel } from "@/lib/use-grade-model";
 import { useRouter } from "next/navigation";
 
@@ -22,7 +23,10 @@ export default function DocumentsPage() {
     refreshDocuments,
     syncStatus,
     syncMessage,
+    isInitialLoading,
   } = useGradeModel();
+
+  if (isInitialLoading) return <LoadingSplash message="문서함을 불러오는 중" />;
 
   async function handleCreateDocument() {
     await createDocument();

@@ -24,7 +24,6 @@ import { getFirebaseClient } from "./firebase";
 import {
   analyzeGradeInput,
   DEFAULT_GRADE_INPUT,
-  normalizeDifficultyModel,
   normalizePredictionModel,
   type GradeInput,
 } from "./grade-analysis";
@@ -65,7 +64,6 @@ function toGradeInput(value: Partial<GradeInput> | null | undefined): GradeInput
     ...input,
     gradeScale: "5",
     predictionModel: normalizePredictionModel(input.predictionModel),
-    difficultyModel: normalizeDifficultyModel(input.difficultyModel ?? input.predictionModel),
     courseStudentCount:
       input.courseStudentCount ??
       (input as StoredGradeInput).totalStudents ??
@@ -108,6 +106,7 @@ export function useGradeModel() {
   const [input, setInput] = useState<GradeInput>(DEFAULT_GRADE_INPUT);
   const [user, setUser] = useState<GradeUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [initialDataReady, setInitialDataReady] = useState(false);
   const [documents, setDocuments] = useState<GradeDocumentMeta[]>([]);
   const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
   const [shareImported, setShareImported] = useState(false);
@@ -142,7 +141,6 @@ export function useGradeModel() {
               subject: sharedInput.subject,
               gradeScale: sharedInput.gradeScale,
               predictionModel: sharedInput.predictionModel,
-              difficultyModel: sharedInput.difficultyModel,
               courseStudentCount: sharedInput.courseStudentCount,
               midtermAverage: sharedInput.midtermAverage,
               midtermSd: sharedInput.midtermSd,
@@ -174,11 +172,13 @@ export function useGradeModel() {
         (firebaseUser) => {
           setUser(firebaseUser ? toGradeUser(firebaseUser) : null);
           setAuthReady(true);
+          setInitialDataReady(!firebaseUser);
         },
         (error) => {
           setSyncStatus("error");
           setSyncMessage(error.message);
           setAuthReady(true);
+          setInitialDataReady(true);
         },
       );
     } catch (error) {
@@ -186,6 +186,7 @@ export function useGradeModel() {
         setSyncStatus("error");
         setSyncMessage(error instanceof Error ? error.message : "Firebase Auth 연결 실패");
         setAuthReady(true);
+        setInitialDataReady(true);
       });
     }
   }, []);
@@ -263,12 +264,14 @@ export function useGradeModel() {
         (error) => {
           setSyncStatus("error");
           setSyncMessage(error.message);
+          setInitialDataReady(true);
         },
       );
     } catch (error) {
       queueMicrotask(() => {
         setSyncStatus("error");
         setSyncMessage(error instanceof Error ? error.message : "Firestore 연결 실패");
+        setInitialDataReady(true);
       });
     }
   }, [user]);
@@ -298,11 +301,13 @@ export function useGradeModel() {
           loadedDocumentRef.current = true;
           setSyncStatus("saved");
           setSyncMessage("저장됨");
+          setInitialDataReady(true);
         },
         (error) => {
           loadedDocumentRef.current = true;
           setSyncStatus("error");
           setSyncMessage(error.message);
+          setInitialDataReady(true);
         },
       );
     } catch (error) {
@@ -310,6 +315,7 @@ export function useGradeModel() {
       queueMicrotask(() => {
         setSyncStatus("error");
         setSyncMessage(error instanceof Error ? error.message : "Firestore 문서 열기 실패");
+        setInitialDataReady(true);
       });
     }
   }, [user, activeDocumentId]);
@@ -391,6 +397,7 @@ export function useGradeModel() {
     setInput(DEFAULT_GRADE_INPUT);
     setSyncStatus("idle");
     setSyncMessage("");
+    setInitialDataReady(true);
   }
 
   async function createDocument() {
@@ -494,6 +501,7 @@ export function useGradeModel() {
     sharedSamplesHidden,
     user,
     authReady,
+    isInitialLoading: !initialDataReady,
     signInWithGoogle,
     signOutAccount,
     documents,

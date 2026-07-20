@@ -6,30 +6,24 @@ export type FriendSample = {
   midtermRank?: number;
 };
 
-type RankedFriendSample = FriendSample & {
-  midtermRank: number;
-};
-
 export type GradeScale = "5";
-export type PredictionModel = "rankBayesian" | "scoreBayesian";
-export type DifficultyModel = "easyExam" | "hardExam";
+export type PredictionModel = "normal" | "inverseNormal" | "hybrid";
 
 export type GradeInput = {
   subject: string;
   gradeScale: GradeScale;
   predictionModel: PredictionModel;
-  difficultyModel: DifficultyModel;
   courseStudentCount: NumericInput;
   myMidtermScore: NumericInput;
   midtermAverage: NumericInput;
   midtermSd: NumericInput;
-  midtermRank: string;
   friendSamples: FriendSample[];
   myFinalScore: NumericInput;
 };
 
 export type GradeBoundary = {
   grade: number;
+  ratioPercent: number;
   cumulativeTopPercent: number;
 };
 
@@ -60,34 +54,15 @@ export type HistogramBin = {
   count: number;
 };
 
-export type SampleRankBuckets = {
-  top: number;
-  middle: number;
-  lower: number;
-};
-
-export type SampleConsistencyWarning = {
-  sampleIndex: number;
-  midtermScore: number;
-  actualRank: number;
-  expectedRank: number;
-  rankGap: number;
-  message: string;
-};
-
 export type GradeAnalysis = {
   isReady: boolean;
   missingFields: string[];
   gradeScale: GradeScale;
   predictionModel: PredictionModel;
-  difficultyModel: DifficultyModel;
   sampleScores: number[];
   sampleSize: number;
   sampleMean: number;
   sampleSd: number;
-  sampleRankBuckets: SampleRankBuckets;
-  sampleBiasWarning: string | null;
-  sampleConsistencyWarnings: SampleConsistencyWarning[];
   averageScoreChange: number;
   estimatedDifficultyShift: number;
   rankAdjusted: boolean;
@@ -138,24 +113,29 @@ type PercentileAnchor = {
 export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
   gradeScale: "5",
-  predictionModel: "rankBayesian",
-  difficultyModel: "easyExam",
+  predictionModel: "hybrid",
   courseStudentCount: "",
   myMidtermScore: "",
   midtermAverage: "",
   midtermSd: "",
-  midtermRank: "",
   friendSamples: [],
   myFinalScore: "",
 };
 
-export const FIVE_GRADE_BOUNDARIES: GradeBoundary[] = [
-  { grade: 1, cumulativeTopPercent: 10 },
-  { grade: 2, cumulativeTopPercent: 34 },
-  { grade: 3, cumulativeTopPercent: 66 },
-  { grade: 4, cumulativeTopPercent: 90 },
-  { grade: 5, cumulativeTopPercent: 100 },
-];
+// 5등급제 배정 비율은 가운데 등급이 가장 넓은 이산 정규분포 형태다.
+// 컷을 직접 고정하지 않고 비율에서 누적 컷을 계산해 모든 등급 계산이 같은 기준을 쓴다.
+export const FIVE_GRADE_RATIOS = [10, 24, 32, 24, 10] as const;
+
+export const FIVE_GRADE_BOUNDARIES: GradeBoundary[] = FIVE_GRADE_RATIOS.map(
+  (ratioPercent, index) => ({
+    grade: index + 1,
+    ratioPercent,
+    cumulativeTopPercent: FIVE_GRADE_RATIOS.slice(0, index + 1).reduce(
+      (sum, ratio) => sum + ratio,
+      0,
+    ),
+  }),
+);
 
 export function getGradeBoundaries(gradeScale: GradeScale) {
   void gradeScale;
@@ -167,18 +147,26 @@ export const PREDICTION_MODEL_OPTIONS: Array<{
   value: PredictionModel;
   label: string;
   shortLabel: string;
+  description: string;
 }> = [
-  { value: "rankBayesian", label: "점수+등수 고려", shortLabel: "점수+등수 고려" },
-  { value: "scoreBayesian", label: "점수만 고려", shortLabel: "점수만 고려" },
-];
-
-export const DIFFICULTY_MODEL_OPTIONS: Array<{
-  value: DifficultyModel;
-  label: string;
-  shortLabel: string;
-}> = [
-  { value: "easyExam", label: "쉬운 시험", shortLabel: "쉬운 시험" },
-  { value: "hardExam", label: "어려운 시험", shortLabel: "어려운 시험" },
+  {
+    value: "normal",
+    label: "표준 모델",
+    shortLabel: "표준",
+    description: "정규분포 · 평균과 표준편차 사용",
+  },
+  {
+    value: "inverseNormal",
+    label: "비표준 모델",
+    shortLabel: "비표준",
+    description: "역정규분포 · 평균과 표준편차 없이 계산",
+  },
+  {
+    value: "hybrid",
+    label: "표준+비표준 모델",
+    shortLabel: "표준+비표준",
+    description: "정규분포 + 역정규분포 결합",
+  },
 ];
 
 export function getPredictionModelLabel(model: PredictionModel) {
@@ -189,26 +177,15 @@ export function getPredictionModelLabel(model: PredictionModel) {
 }
 
 export function normalizePredictionModel(value: unknown): PredictionModel {
-  if (value === "rankBayesian" || value === "scoreBayesian") {
+  if (value === "normal" || value === "inverseNormal" || value === "hybrid") {
     return value;
   }
+
+  // 기존 저장값과 공유 링크는 새 모델로 안전하게 옮긴다.
+  if (value === "scoreBayesian") return "normal";
+  if (value === "rankBayesian") return "hybrid";
 
   return DEFAULT_GRADE_INPUT.predictionModel;
-}
-
-export function getDifficultyModelLabel(model: DifficultyModel) {
-  return (
-    DIFFICULTY_MODEL_OPTIONS.find((option) => option.value === model)?.label ??
-    DIFFICULTY_MODEL_OPTIONS[0].label
-  );
-}
-
-export function normalizeDifficultyModel(value: unknown): DifficultyModel {
-  if (value === "easyExam" || value === "hardExam") {
-    return value;
-  }
-
-  return DEFAULT_GRADE_INPUT.difficultyModel;
 }
 
 function getRoundedGradeBands(
@@ -286,33 +263,17 @@ function sanitizeScores(scores: number[]) {
     .map((value) => clamp(value, 0, 100));
 }
 
-function hasValidRank(sample: FriendSample): sample is RankedFriendSample {
-  return Number.isFinite(sample.midtermRank);
-}
-
-function sanitizeFriendSamples(
-  samples: FriendSample[],
-  courseStudentCount: number,
-  requiresRank: boolean,
-) {
+function sanitizeFriendSamples(samples: FriendSample[]) {
   return samples
     .filter(
       (sample) =>
         Number.isFinite(sample.midtermScore) &&
-        Number.isFinite(sample.finalScore) &&
-        (!requiresRank || hasValidRank(sample)),
+        Number.isFinite(sample.finalScore),
     )
     .map((sample) => ({
       midtermScore: clamp(sample.midtermScore, 0, 100),
       finalScore: clamp(sample.finalScore, 0, 100),
-      midtermRank: hasValidRank(sample)
-        ? Math.round(clamp(sample.midtermRank, 1, courseStudentCount))
-        : undefined,
     }));
-}
-
-function getRankedFriendSamples(samples: FriendSample[]): RankedFriendSample[] {
-  return samples.filter(hasValidRank);
 }
 
 function normalizePercentileAnchors(anchors: PercentileAnchor[]) {
@@ -394,12 +355,6 @@ function getEmpiricalSamplePercentile(score: number, sortedScores: number[]) {
   return clamp((centeredPosition / sortedScores.length) * 100, 0, 100);
 }
 
-function rankToPercentile(rank: number, courseStudentCount: number) {
-  const safeTotal = Math.max(Math.round(courseStudentCount), 1);
-  const safeRank = clamp(rank, 1, safeTotal);
-
-  return clamp(100 - ((safeRank - 0.5) / safeTotal) * 100, 0, 100);
-}
 
 function inverseNormalDensity(score: number, center: number, spread: number) {
   const safeCenter = clamp(center, 35, 65);
@@ -467,50 +422,33 @@ function erf(value: number) {
   return sign * y;
 }
 
-function normalCdf(value: number, average: number, sd: number) {
-  const safeSd = Math.max(sd, 0.1);
-  const z = (value - average) / (safeSd * Math.SQRT2);
-
-  return clamp(0.5 * (1 + erf(z)), 0, 1);
-}
-
 function getNormalPercentileAnchors(average: number, sd: number) {
   const safeAverage = clamp(average, 0, 100);
   const safeSd = clamp(sd, 3, 40);
 
   return Array.from({ length: 101 }, (_, score) => ({
     score,
-    percentile: normalCdf(score, safeAverage, safeSd) * 100,
+    percentile: clamp(
+      50 * (1 + erf((score - safeAverage) / (safeSd * Math.SQRT2))),
+      0,
+      100,
+    ),
     weight: score === 0 || score === 100 ? 0.8 : 1.4,
   }));
 }
 
-function blendWithNormalCurve({
-  baseCurve,
-  normalCurve,
-  sampleSize,
-}: {
-  baseCurve: PercentileAnchor[];
-  normalCurve: PercentileAnchor[];
-  sampleSize: number;
-}) {
-  const sampleDamping = clamp(sampleSize / (sampleSize + 8), 0, 0.62);
-  const baseWeight = 0.46 - sampleDamping * 0.18;
-
+function blendPercentileCurves(
+  inverseCurve: PercentileAnchor[],
+  normalCurve: PercentileAnchor[],
+) {
   return normalizePercentileAnchors(
-    baseCurve.map((anchor) => {
-      const normalPercentile = percentileAtScore(anchor.score, normalCurve);
-      const middleTrust = 1 - Math.abs(normalPercentile - 50) / 50;
-      const normalWeight = clamp(baseWeight + middleTrust * 0.18, 0.24, 0.56);
-
-      return {
-        ...anchor,
-        percentile:
-          anchor.percentile * (1 - normalWeight) +
-          normalPercentile * normalWeight,
-        weight: anchor.weight + normalWeight,
-      };
-    }),
+    inverseCurve.map((anchor) => ({
+      ...anchor,
+      percentile:
+        anchor.percentile * 0.5 +
+        percentileAtScore(anchor.score, normalCurve) * 0.5,
+      weight: anchor.weight + 1,
+    })),
   );
 }
 
@@ -562,21 +500,18 @@ function smoothPercentileCurveWithAnchors({
 
 function buildPercentileCurve({
   friendSamples,
-  courseStudentCount,
   compositeAverage,
   compositeSd,
   predictionModel,
-  useNormalStats,
 }: {
   friendSamples: FriendSample[];
-  courseStudentCount: number;
   compositeAverage: number;
   compositeSd: number;
   predictionModel: PredictionModel;
-  useNormalStats: boolean;
 }) {
   const spread = clamp(Math.max(compositeSd, 6), 4, 26);
-  const priorAnchors = getInverseNormalPriorAnchors(compositeAverage, spread);
+  const inversePriorAnchors = getInverseNormalPriorAnchors(compositeAverage, spread);
+  const normalPriorAnchors = getNormalPercentileAnchors(compositeAverage, compositeSd);
   const sampleAnchors: PercentileAnchor[] = [
     { score: compositeAverage, percentile: 50, weight: 2.25 },
   ];
@@ -587,31 +522,30 @@ function buildPercentileCurve({
 
   friendSamples.forEach((sample) => {
     const score = (sample.midtermScore + sample.finalScore) / 2;
-    const percentile =
-      predictionModel === "rankBayesian" && hasValidRank(sample)
-        ? rankToPercentile(sample.midtermRank, courseStudentCount)
-        : getEmpiricalSamplePercentile(score, sampleCompositeScores);
+    const percentile = getEmpiricalSamplePercentile(score, sampleCompositeScores);
 
     sampleAnchors.push({
       score,
       percentile,
-      weight: predictionModel === "rankBayesian" && hasValidRank(sample) ? 2.4 : 1.65,
+      weight: 1.65,
     });
   });
 
-  const baseCurve = smoothPercentileCurveWithAnchors({
-    priorAnchors,
+  const inverseCurve = smoothPercentileCurveWithAnchors({
+    priorAnchors: inversePriorAnchors,
+    sampleAnchors,
+    spread,
+  });
+  const normalCurve = smoothPercentileCurveWithAnchors({
+    priorAnchors: normalPriorAnchors,
     sampleAnchors,
     spread,
   });
 
-  if (!useNormalStats) return baseCurve;
+  if (predictionModel === "normal") return normalCurve;
+  if (predictionModel === "inverseNormal") return inverseCurve;
 
-  return blendWithNormalCurve({
-    baseCurve,
-    normalCurve: getNormalPercentileAnchors(compositeAverage, compositeSd),
-    sampleSize: friendSamples.length,
-  });
+  return blendPercentileCurves(inverseCurve, normalCurve);
 }
 
 function percentileAtScore(score: number, curve: PercentileAnchor[]) {
@@ -834,53 +768,6 @@ function countObservedHigherSamples(samples: FriendSample[], myCompositeScore: n
   }).length;
 }
 
-function getSampleRankBuckets(
-  samples: RankedFriendSample[],
-  courseStudentCount: number,
-): SampleRankBuckets {
-  return samples.reduce(
-    (buckets, sample) => {
-      const topPercent = (sample.midtermRank / courseStudentCount) * 100;
-
-      if (topPercent <= 34) {
-        buckets.top += 1;
-      } else if (topPercent <= 66) {
-        buckets.middle += 1;
-      } else {
-        buckets.lower += 1;
-      }
-
-      return buckets;
-    },
-    { top: 0, middle: 0, lower: 0 },
-  );
-}
-
-function getSampleBiasWarning(
-  buckets: SampleRankBuckets,
-  sampleSize: number,
-) {
-  if (sampleSize < 3) return null;
-
-  const topRatio = buckets.top / sampleSize;
-  const middleRatio = buckets.middle / sampleSize;
-  const lowerRatio = buckets.lower / sampleSize;
-
-  if (topRatio >= 0.7) {
-    return "현재 표본이 상위권에 치우쳐 있어요. 중위권/하위권 친구도 추가하면 평균 추정이 안정됩니다.";
-  }
-
-  if (lowerRatio >= 0.7) {
-    return "현재 표본이 하위권에 치우쳐 있어요. 상위권/중위권 친구도 추가하면 상위권 컷 추정이 좋아집니다.";
-  }
-
-  if (middleRatio >= 0.8) {
-    return "현재 표본이 중위권에 몰려 있어요. 상위권과 하위권 표본이 있으면 표준편차 추정이 좋아집니다.";
-  }
-
-  return null;
-}
-
 function getOneLineLowScoreVisualWeight(
   samples: FriendSample[],
   bayesianPriorWeight: number,
@@ -899,116 +786,15 @@ function getOneLineLowScoreVisualWeight(
   );
 }
 
-function getDownsideRankExpansionScale({
-  buckets,
-  sampleSize,
-  bayesianPriorWeight,
-}: {
-  buckets: SampleRankBuckets;
-  sampleSize: number;
-  bayesianPriorWeight: number;
-}) {
-  if (sampleSize <= 0) return 1.7;
-
-  const topRatio = buckets.top / sampleSize;
-  const lowerRatio = buckets.lower / sampleSize;
-  const missingLowerPenalty = clamp(0.36 - lowerRatio, 0, 0.36) * 1.1;
-  const topHeavyPenalty = Math.max(0, topRatio - 0.45) * 0.75;
-  const uncertaintyPenalty = bayesianPriorWeight * 0.45;
-
-  return clamp(
-    1.08 + missingLowerPenalty + topHeavyPenalty + uncertaintyPenalty,
-    1.12,
-    2,
-  );
-}
-
-function getSampleConsistencyWarnings(
-  samples: RankedFriendSample[],
-  midtermAverage: number,
-  midtermSd: number,
-  courseStudentCount: number,
-  canCheckConsistency: boolean,
-) {
-  if (!canCheckConsistency) return [];
-
-  const minimumRankGap = Math.max(15, Math.round(courseStudentCount * 0.12));
-  const midtermCurve = normalizePercentileAnchors([
-    { score: 0, percentile: 0, weight: 0.5 },
-    { score: 100, percentile: 100, weight: 0.5 },
-    { score: midtermAverage, percentile: 50, weight: 2.5 },
-    {
-      score: midtermAverage - Math.max(midtermSd, 6),
-      percentile: 25,
-      weight: 1.1,
-    },
-    {
-      score: midtermAverage + Math.max(midtermSd, 6),
-      percentile: 75,
-      weight: 1.1,
-    },
-    ...samples.map((sample) => ({
-      score: sample.midtermScore,
-      percentile: rankToPercentile(sample.midtermRank, courseStudentCount),
-      weight: 2.4,
-    })),
-  ]);
-
-  return samples
-    .map((sample, index) => {
-      const expectedRank = estimateRankFromCurve(
-        sample.midtermScore,
-        midtermCurve,
-        courseStudentCount,
-      );
-      const rankGap = Math.abs(expectedRank - sample.midtermRank);
-      const percentileGap = rankGap / courseStudentCount;
-
-      if (rankGap < minimumRankGap || percentileGap < 0.18) return null;
-
-      return {
-        sampleIndex: index,
-        midtermScore: sample.midtermScore,
-        actualRank: sample.midtermRank,
-        expectedRank,
-        rankGap,
-        message:
-          expectedRank < sample.midtermRank
-            ? "중간 점수에 비해 등수가 낮게 입력됐을 수 있어요."
-            : "중간 점수에 비해 등수가 높게 입력됐을 수 있어요.",
-      };
-    })
-    .filter((warning): warning is SampleConsistencyWarning => warning !== null);
-}
-
-function rankToRelativePosition(rank: number, courseStudentCount: number) {
-  // 등수 백분위를 -1~1 위치값으로 바꿔 점수와 회귀한다.
-  return (rankToPercentile(rank, courseStudentCount) - 50) / 50;
-}
-
-function getBayesianSampleWeight(
-  samples: FriendSample[],
-  courseStudentCount: number,
-  model: PredictionModel,
-) {
-  if (model === "scoreBayesian") return samples.length;
-
-  const rankedSamples = getRankedFriendSamples(samples);
-  if (rankedSamples.length === 0) return samples.length;
-
-  const buckets = getSampleRankBuckets(rankedSamples, courseStudentCount);
-  const coveredBucketCount = [buckets.top, buckets.middle, buckets.lower].filter(
-    (count) => count > 0,
-  ).length;
-
-  return rankedSamples.length + Math.max(0, coveredBucketCount - 1) * 0.75;
+function getBayesianSampleWeight(samples: FriendSample[]) {
+  return samples.length;
 }
 
 function getModelPriorSampleStrength(model: PredictionModel) {
-  if (model === "rankBayesian") return 2.5;
-  if (model === "scoreBayesian") return 4.5;
+  if (model === "normal") return 3.5;
+  if (model === "inverseNormal") return 4.5;
 
-  return 3.5;
+  return 4;
 }
 
 function getBayesianFinalPrior(
@@ -1032,20 +818,18 @@ function getBayesianFinalPrior(
 function applyBayesianCurveSmoothing({
   estimate,
   samples,
-  courseStudentCount,
   midtermAverage,
   midtermSd,
   model,
 }: {
   estimate: Omit<FinalDistributionEstimate, "bayesianPriorWeight">;
   samples: FriendSample[];
-  courseStudentCount: number;
   midtermAverage: number;
   midtermSd: number;
   model: PredictionModel;
 }): FinalDistributionEstimate {
   const priorSampleStrength = getModelPriorSampleStrength(model);
-  const sampleWeight = getBayesianSampleWeight(samples, courseStudentCount, model);
+  const sampleWeight = getBayesianSampleWeight(samples);
   const bayesianPriorWeight =
     samples.length === 0
       ? 1
@@ -1068,131 +852,12 @@ function applyBayesianCurveSmoothing({
   };
 }
 
-function applyRankScoreAnchors({
-  estimate,
-  samples,
-  courseStudentCount,
-  model,
-}: {
-  estimate: FinalDistributionEstimate;
-  samples: FriendSample[];
-  courseStudentCount: number;
-  model: PredictionModel;
-}): FinalDistributionEstimate {
-  if (samples.length === 0 || model === "scoreBayesian") return estimate;
-
-  const rankedSamples = getRankedFriendSamples(samples);
-  if (rankedSamples.length === 0) return estimate;
-
-  const sampleWeight = getBayesianSampleWeight(samples, courseStudentCount, model);
-  const modelBoost = model === "rankBayesian" ? 0.18 : 0.1;
-  const anchorWeight = clamp(
-    0.42 +
-      (sampleWeight / (sampleWeight + 4)) * 0.26 +
-      (1 - estimate.bayesianPriorWeight) * 0.16 +
-      modelBoost,
-    0.5,
-    0.9,
-  );
-  const rankPositions = rankedSamples.map((sample) =>
-    rankToRelativePosition(sample.midtermRank, courseStudentCount),
-  );
-  const anchoredAverage = mean(
-    rankedSamples.map(
-      (sample) =>
-        sample.finalScore -
-        rankToRelativePosition(sample.midtermRank, courseStudentCount) * estimate.sd,
-    ),
-  );
-  const average = clamp(
-    estimate.average * (1 - anchorWeight) + anchoredAverage * anchorWeight,
-    0,
-    100,
-  );
-  const sdFromRankSlope = getRankScoreSlopeSd(rankPositions, rankedSamples);
-  const sampleResidualSd = Math.sqrt(
-    mean(
-      rankedSamples.map((sample, index) => {
-        const predictedScore = average + rankPositions[index] * estimate.sd;
-
-        return (sample.finalScore - predictedScore) ** 2;
-      }),
-    ),
-  );
-  const sdAnchor =
-    sdFromRankSlope ??
-    clamp(estimate.sd + sampleResidualSd * (model === "rankBayesian" ? 0.36 : 0.24), 3, 40);
-  const sd = clamp(estimate.sd * (1 - anchorWeight) + sdAnchor * anchorWeight, 3, 40);
-
-  return {
-    ...estimate,
-    average,
-    sd,
-    rankAdjusted: true,
-  };
-}
-
-function getRankScoreSlopeSd(rankPositions: number[], samples: RankedFriendSample[]) {
-  if (samples.length < 2) return null;
-
-  const positionMean = mean(rankPositions);
-  const finalScores = samples.map((sample) => sample.finalScore);
-  const finalMean = mean(finalScores);
-  const positionVariance =
-    rankPositions.reduce(
-      (sum, position) => sum + (position - positionMean) ** 2,
-      0,
-    ) / rankPositions.length;
-
-  if (positionVariance < 0.0001) return null;
-
-  const covariance =
-    rankPositions.reduce(
-      (sum, position, index) =>
-        sum + (position - positionMean) * (finalScores[index] - finalMean),
-      0,
-    ) / rankPositions.length;
-  const slope = covariance / positionVariance;
-
-  return slope > 0.5 ? clamp(slope, 3, 40) : null;
-}
-
-function applyPredictionModelCurve(
-  estimate: FinalDistributionEstimate,
-  difficultyModel: DifficultyModel,
-  samples: FriendSample[],
-) {
-  if (difficultyModel === "easyExam") {
-    return {
-      ...estimate,
-      average: clamp(estimate.average + 2.5, 0, 100),
-      sd: clamp(estimate.sd * 0.84, 3, 40),
-    };
-  }
-
-  if (difficultyModel === "hardExam") {
-    const lowScoreRatio =
-      samples.length > 0
-        ? samples.filter((sample) => sample.finalScore < 40).length / samples.length
-        : 0;
-
-    return {
-      ...estimate,
-      average: clamp(estimate.average - 2.5 - lowScoreRatio * 1.5, 0, 100),
-      sd: clamp(estimate.sd * (1.16 + lowScoreRatio * 0.18), 3, 40),
-    };
-  }
-
-  return estimate;
-}
-
 function estimateFinalDistributionFromFriends(
   samples: FriendSample[],
   courseStudentCount: number,
   midtermAverage: number,
   midtermSd: number,
   model: PredictionModel,
-  difficultyModel: DifficultyModel,
 ) {
   const finalScores = samples.map((sample) => sample.finalScore);
   const rawFinalMean = finalScores.length > 0 ? mean(finalScores) : midtermAverage;
@@ -1201,159 +866,31 @@ function estimateFinalDistributionFromFriends(
       ? Math.max(sampleStandardDeviation(finalScores), 3)
       : Math.max(midtermSd, 10);
 
-  if (samples.length < 2) {
-    return applyPredictionModelCurve(
-      applyRankScoreAnchors({
-        estimate: applyBayesianCurveSmoothing({
-          estimate: {
-            average: clamp(rawFinalMean, 0, 100),
-            sd: rawFinalSd,
-            rankAdjusted: false,
-          },
-          samples,
-          courseStudentCount,
-          midtermAverage,
-          midtermSd,
-          model,
-        }),
-        samples,
-        courseStudentCount,
-        model,
-      }),
-      difficultyModel,
-      samples,
-    );
-  }
-
-  if (model === "scoreBayesian") {
-    return applyPredictionModelCurve(
-      applyBayesianCurveSmoothing({
-        estimate: {
-          average: clamp(rawFinalMean, 0, 100),
-          sd: rawFinalSd,
-          rankAdjusted: false,
-        },
-        samples,
-        courseStudentCount,
-        midtermAverage,
-        midtermSd,
-        model,
-      }),
-      difficultyModel,
-      samples,
-    );
-  }
-
-  const rankedSamples = getRankedFriendSamples(samples);
-
-  const rankPositions = rankedSamples.map((sample) =>
-    rankToRelativePosition(sample.midtermRank, courseStudentCount),
-  );
-  const positionMean = mean(rankPositions);
-  const positionVariance =
-    rankPositions.reduce(
-      (sum, position) => sum + (position - positionMean) ** 2,
-      0,
-    ) / rankPositions.length;
-
-  if (positionVariance < 0.0001) {
-    return applyPredictionModelCurve(
-      applyRankScoreAnchors({
-        estimate: applyBayesianCurveSmoothing({
-          estimate: {
-            average: clamp(rawFinalMean, 0, 100),
-            sd: rawFinalSd,
-            rankAdjusted: false,
-          },
-          samples,
-          courseStudentCount,
-          midtermAverage,
-          midtermSd,
-          model,
-        }),
-        samples,
-        courseStudentCount,
-        model,
-      }),
-      difficultyModel,
-      samples,
-    );
-  }
-
-  const slopeSd = getRankScoreSlopeSd(rankPositions, rankedSamples);
-
-  if (slopeSd === null) {
-    return applyPredictionModelCurve(
-      applyRankScoreAnchors({
-        estimate: applyBayesianCurveSmoothing({
-          estimate: {
-            average: clamp(rawFinalMean, 0, 100),
-            sd: rawFinalSd,
-            rankAdjusted: false,
-          },
-          samples,
-          courseStudentCount,
-          midtermAverage,
-          midtermSd,
-          model,
-        }),
-        samples,
-        courseStudentCount,
-        model,
-      }),
-      difficultyModel,
-      samples,
-    );
-  }
-
-  const intercept = mean(
-    rankedSamples.map(
-      (sample, index) => sample.finalScore - rankPositions[index] * slopeSd,
-    ),
-  );
-
-  return applyPredictionModelCurve(
-    applyRankScoreAnchors({
-      estimate: applyBayesianCurveSmoothing({
-        estimate: {
-          average: clamp(intercept, 0, 100),
-          sd: slopeSd,
-          rankAdjusted: true,
-        },
-        samples,
-        courseStudentCount,
-        midtermAverage,
-        midtermSd,
-        model,
-      }),
-      samples,
-      courseStudentCount,
-      model,
-    }),
-    difficultyModel,
+  return applyBayesianCurveSmoothing({
+    estimate: {
+      average: clamp(rawFinalMean, 0, 100),
+      sd: rawFinalSd,
+      rankAdjusted: false,
+    },
     samples,
-  );
+    midtermAverage,
+    midtermSd,
+    model,
+  });
 }
 
 export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const gradeScale = input.gradeScale;
   const predictionModel = normalizePredictionModel(input.predictionModel);
-  const usesRankModel = predictionModel === "rankBayesian";
-  const difficultyModel = normalizeDifficultyModel(input.difficultyModel);
+  const usesStandardStats = predictionModel !== "inverseNormal";
   const gradeBoundaries = getGradeBoundaries(gradeScale);
   const courseStudentCount = Math.max(fallbackNumber(input.courseStudentCount, 1), 1);
   const gradeBands = getRoundedGradeBands(gradeBoundaries, courseStudentCount);
-  const friendSamples = sanitizeFriendSamples(
-    input.friendSamples,
-    courseStudentCount,
-    usesRankModel,
-  );
-  const rankedFriendSamples = getRankedFriendSamples(friendSamples);
+  const friendSamples = sanitizeFriendSamples(input.friendSamples);
   const sampleScores = sanitizeScores(friendSamples.map((sample) => sample.finalScore));
   const sampleSize = friendSamples.length;
   const midtermAverageInput = toNumberOrNull(input.midtermAverage);
   const midtermSdInput = toNumberOrNull(input.midtermSd);
-  const hasMidtermStats = midtermAverageInput !== null && midtermSdInput !== null;
   const sampleMidtermScores = sanitizeScores(
     friendSamples.map((sample) => sample.midtermScore),
   );
@@ -1363,49 +900,32 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     sampleMidtermScores.length >= 2
       ? Math.max(sampleStandardDeviation(sampleMidtermScores), 6)
       : 15;
-  const myMidtermRankValue = Number(input.midtermRank);
-  const hasMyMidtermRank =
-    input.midtermRank.trim() !== "" &&
-    Number.isFinite(myMidtermRankValue) &&
-    myMidtermRankValue >= 1 &&
-    myMidtermRankValue <= courseStudentCount;
   const missingFields = [
     input.subject.trim() ? "" : "과목",
     toNumberOrNull(input.courseStudentCount) === null ? "수강자 수" : "",
     toNumberOrNull(input.myMidtermScore) === null ? "내 중간 점수" : "",
-    usesRankModel && !hasMyMidtermRank ? "내 중간 등수" : "",
+    usesStandardStats && midtermAverageInput === null ? "중간 평균" : "",
+    usesStandardStats && midtermSdInput === null ? "중간 표준편차" : "",
     sampleSize === 0 ? "친구 추적 표본" : "",
     toNumberOrNull(input.myFinalScore) === null ? "내 기말 점수" : "",
   ].filter(Boolean);
   const isReady = missingFields.length === 0;
   const myMidtermScore = fallbackNumber(input.myMidtermScore, 0);
-  const midtermAverage = midtermAverageInput ?? derivedMidtermAverage;
-  const midtermSd = midtermSdInput ?? derivedMidtermSd;
+  const midtermAverage =
+    predictionModel === "inverseNormal"
+      ? derivedMidtermAverage
+      : midtermAverageInput ?? derivedMidtermAverage;
+  const midtermSd =
+    predictionModel === "inverseNormal"
+      ? derivedMidtermSd
+      : midtermSdInput ?? derivedMidtermSd;
   const myFinalScore = fallbackNumber(input.myFinalScore, 0);
-  const canCheckConsistency =
-    toNumberOrNull(input.courseStudentCount) !== null &&
-    hasMidtermStats;
-  const sampleRankBuckets = getSampleRankBuckets(
-    rankedFriendSamples,
-    courseStudentCount,
-  );
-  const sampleBiasWarning = usesRankModel
-    ? getSampleBiasWarning(sampleRankBuckets, sampleSize)
-    : null;
-  const sampleConsistencyWarnings = getSampleConsistencyWarnings(
-    rankedFriendSamples,
-    midtermAverage,
-    midtermSd,
-    courseStudentCount,
-    usesRankModel && canCheckConsistency,
-  );
   const finalDistribution = estimateFinalDistributionFromFriends(
     friendSamples,
     courseStudentCount,
     midtermAverage,
     midtermSd,
     predictionModel,
-    difficultyModel,
   );
   const averageScoreChange =
     sampleSize > 0
@@ -1416,14 +936,12 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
         )
       : 0;
 
-  // 친구 표본에서 기말 평균과 흔들림을 추정한 뒤, 실제 등급 추정은
-  // 역정규형 점수 분포 prior에 표본 점수/등수 앵커를 덧입힌 백분위 곡선 위에서 계산한다.
+  // 모델별 사전분포 위에 친구 표본 점수 앵커를 반영해 백분위 곡선을 만든다.
   const estimatedFinalAverage = finalDistribution.average;
   const estimatedFinalSd = finalDistribution.sd;
   const estimatedDifficultyShift = estimatedFinalAverage - midtermAverage;
   const se = standardError(estimatedFinalSd, Math.max(sampleSize, 1));
 
-  // 역정규형 곡선 위에서 표본 평균 흔들림을 보수적으로 넓힌 점수 폭으로 둔다.
   const confidenceSpreadMultiplier = 2;
   const confidence95Score = confidenceSpreadMultiplier * se;
 
@@ -1435,11 +953,9 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const myCompositeScore = (myMidtermScore + myFinalScore) / 2;
   const percentileCurve = buildPercentileCurve({
     friendSamples,
-    courseStudentCount,
     compositeAverage,
     compositeSd,
     predictionModel,
-    useNormalStats: hasMidtermStats,
   });
   const myPercentileBelow = percentileAtScore(myCompositeScore, percentileCurve);
   const zScore = (myPercentileBelow - 50) / 50;
@@ -1465,11 +981,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     Math.sqrt(meanScoreUncertaintySd ** 2 + bayesianCurveUncertaintySd ** 2),
     0.35,
   );
-  const downsideRankExpansionScale = getDownsideRankExpansionScale({
-    buckets: sampleRankBuckets,
-    sampleSize,
-    bayesianPriorWeight: finalDistribution.bayesianPriorWeight,
-  });
+  const downsideRankExpansionScale = 1.25;
   const rankRangeGoodTail = 0.1;
   const rankRangeBadTail = 0.08;
   const rankRangeConfidence = Math.round((1 - rankRangeGoodTail - rankRangeBadTail) * 100);
@@ -1610,14 +1122,10 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     missingFields,
     gradeScale,
     predictionModel,
-    difficultyModel,
     sampleScores,
     sampleSize,
     sampleMean: estimatedFinalAverage,
     sampleSd: estimatedFinalSd,
-    sampleRankBuckets,
-    sampleBiasWarning,
-    sampleConsistencyWarnings,
     averageScoreChange,
     estimatedDifficultyShift,
     rankAdjusted: finalDistribution.rankAdjusted,
