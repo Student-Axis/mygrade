@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <Panel>
         <p className="text-sm font-semibold leading-6 text-slate-600">
           본 앱(내신등급 전망대)은 Google 로그인 식별자와 사용자가 입력한
-          과목명, 점수, 등수, 표본 데이터를 Firestore에 저장하여 여러 문서를
+          과목명, 점수, 표본 데이터를 Firestore에 저장하여 여러 문서를
           다시 열 수 있도록 합니다. 저장된 데이터는 성적 산출과 문서 동기화
           용도로만 사용되며, 문의 사항이 있으신 경우 개발자 이메일로 연락
           주시기 바랍니다.
