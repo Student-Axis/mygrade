@@ -72,6 +72,27 @@ function toGradeInput(value: Partial<GradeInput> | null | undefined): GradeInput
   };
 }
 
+/**
+ * Firestore 스냅샷은 값이 같아도 새 객체로 전달된다. 입력값 자체만 직렬화한 지문을
+ * 비교해 원격 동기화가 다시 자동저장을 부르는 순환을 막는다.
+ */
+function getInputFingerprint(input: GradeInput) {
+  return JSON.stringify({
+    subject: input.subject,
+    gradeScale: "5",
+    predictionModel: normalizePredictionModel(input.predictionModel),
+    courseStudentCount: input.courseStudentCount,
+    myMidtermScore: input.myMidtermScore,
+    midtermAverage: input.midtermAverage,
+    midtermSd: input.midtermSd,
+    myFinalScore: input.myFinalScore,
+    friendSamples: input.friendSamples.map((sample) => ({
+      midtermScore: sample.midtermScore,
+      finalScore: sample.finalScore,
+    })),
+  });
+}
+
 function timestampToMillis(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (value && typeof (value as Timestamp).toMillis === "function") {
@@ -115,6 +136,7 @@ export function useGradeModel() {
   const [syncMessage, setSyncMessage] = useState("");
   const loadedDocumentRef = useRef(false);
   const activeDocumentIdRef = useRef<string | null>(null);
+  const persistedInputFingerprintRef = useRef<string | null>(null);
 
   useEffect(() => {
     activeDocumentIdRef.current = activeDocumentId;
@@ -195,6 +217,7 @@ export function useGradeModel() {
     if (!user) {
       setDocuments([]);
       setActiveDocumentId(null);
+      persistedInputFingerprintRef.current = null;
       loadedDocumentRef.current = true;
       return;
     }
@@ -280,6 +303,7 @@ export function useGradeModel() {
     if (!user || !activeDocumentId) return;
 
     loadedDocumentRef.current = false;
+    persistedInputFingerprintRef.current = null;
     queueMicrotask(() => {
       setSyncStatus("loading");
       setSyncMessage("문서 여는 중");
@@ -295,7 +319,13 @@ export function useGradeModel() {
           const data = snapshot.data();
 
           if (data?.input) {
-            setInput(toGradeInput(data.input as Partial<GradeInput>));
+            const nextInput = toGradeInput(data.input as Partial<GradeInput>);
+            const nextFingerprint = getInputFingerprint(nextInput);
+
+            persistedInputFingerprintRef.current = nextFingerprint;
+            setInput((current) =>
+              getInputFingerprint(current) === nextFingerprint ? current : nextInput,
+            );
           }
 
           loadedDocumentRef.current = true;
@@ -323,6 +353,9 @@ export function useGradeModel() {
   useEffect(() => {
     if (!user || !activeDocumentId || !loadedDocumentRef.current) return;
 
+    const inputFingerprint = getInputFingerprint(input);
+    if (inputFingerprint === persistedInputFingerprintRef.current) return;
+
     setSyncStatus("saving");
     setSyncMessage("저장 중");
 
@@ -345,6 +378,7 @@ export function useGradeModel() {
           { merge: true },
         );
 
+        persistedInputFingerprintRef.current = inputFingerprint;
         setSyncStatus("saved");
         setSyncMessage("저장됨");
       } catch (error) {

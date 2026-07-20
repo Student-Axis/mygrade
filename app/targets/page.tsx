@@ -26,9 +26,11 @@ import {
   ConfidenceMeter,
   Panel,
   SectionTitle,
+  StatTile,
   getConfidenceTextClass,
 } from "@/components/ui";
 import {
+  PREDICTION_MODEL_OPTIONS,
   clamp,
   getPredictionModelLabel,
   round,
@@ -106,6 +108,10 @@ function statusClass(status: string) {
 export default function TargetsPage() {
   const { input, analysis, isInitialLoading } = useGradeModel();
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
+  const predictionModelDescription =
+    PREDICTION_MODEL_OPTIONS.find(
+      (option) => option.value === analysis.predictionModel,
+    )?.description ?? "-";
   const distributionShape = useMemo(() => {
     const rawShape = analysis.distribution.map((point, index, points) => {
       const previous = points[Math.max(0, index - 1)]?.percentile ?? point.percentile;
@@ -223,7 +229,7 @@ export default function TargetsPage() {
               <div className="min-w-0">
                 <p className="text-sm font-bold text-blue-900">현재 점수 위치</p>
                 <p className="break-keep text-base font-bold leading-snug text-slate-950 sm:text-lg">
-                  {analysis.rankRangeStart}~${analysis.rankRangeEnd}등 ·
+                  {analysis.rankRangeStart}~{analysis.rankRangeEnd}등 ·
                   {analysis.likelyGrade}등급 가능성 {round(
                     analysis.likelyGradeProbability,
                     0,
@@ -233,6 +239,28 @@ export default function TargetsPage() {
             </div>
           </Panel>
         ) : null}
+
+        <Panel id="method" className="scroll-mt-28">
+          <SectionTitle title="분석 정보" />
+          <div className="grid grid-cols-2 gap-3">
+            <StatTile label="표본 수" value={`${analysis.sampleSize}명`} />
+            <StatTile
+              label="기말 평균 추정"
+              value={`${round(analysis.sampleMean, 1)}점`}
+              tone="slate"
+            />
+            <StatTile
+              label="추정 모델"
+              value={getPredictionModelLabel(analysis.predictionModel)}
+              tone="green"
+            />
+            <StatTile
+              label="추정 방식"
+              value={predictionModelDescription}
+              tone="rose"
+            />
+          </div>
+        </Panel>
 
         <Panel id="targets" className="scroll-mt-28">
           <SectionTitle title="등급별 추정 컷" />
@@ -283,7 +311,7 @@ export default function TargetsPage() {
 
         <Panel id="distribution" className="order-first scroll-mt-28">
           <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-950">역정규 점수 분위</h2>
+            <h2 className="text-base font-bold text-slate-950">점수 분포 분석</h2>
             <span className="text-xs font-bold text-slate-400">
               {getPredictionModelLabel(analysis.predictionModel)}
             </span>

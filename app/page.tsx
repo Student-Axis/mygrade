@@ -29,6 +29,7 @@ import {
   getPredictionModelLabel,
   round,
 } from "@/lib/grade-analysis";
+import { copyPlainText } from "@/lib/clipboard";
 import { buildShareUrl } from "@/lib/grade-share";
 import { useGradeModel } from "@/lib/use-grade-model";
 
@@ -232,11 +233,12 @@ export default function InputPage() {
   async function copyShareLink() {
     const shareUrl = buildShareUrl(input);
 
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(shareUrl);
-    } else {
-      window.prompt("공유 링크를 복사하세요", shareUrl);
+    const copied = await copyPlainText(shareUrl);
+    if (!copied) {
+      window.prompt("링크를 길게 눌러 복사하세요", shareUrl);
+      return;
     }
+
     setShareCopied(true);
     window.setTimeout(() => setShareCopied(false), 1800);
   }

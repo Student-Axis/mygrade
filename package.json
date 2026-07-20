@@ -10,7 +10,9 @@
     "twa:icons": "node scripts/generate-twa-icons.mjs",
     "twa:debug": "cd android && ./gradlew :app:assembleDebug",
     "twa:release": "cd android && ./gradlew :app:assembleRelease",
-    "twa:bundle": "cd android && ./gradlew :app:bundleRelease"
+    "twa:bundle": "cd android && ./gradlew :app:bundleRelease",
+    "twa:verify-web": "node scripts/verify-twa-web-assets.mjs",
+    "math:verify": "node scripts/verify-grade-math.mjs"
   },
   "dependencies": {
     "firebase": "^12.16.0",

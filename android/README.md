@@ -14,18 +14,34 @@ npm run twa:debug
 npm run twa:release
 ```
 
-## Digital Asset Links
+## 출시 전 딥링크 · Digital Asset Links
 
-웹 검증 파일은 `public/.well-known/assetlinks.json`입니다. 현재 값은 이 로컬 개발 환경의 debug keystore SHA-256 fingerprint입니다.
+앱은 `https://mygrade0.netlify.app/*`를 App Link로 열도록 AndroidManifest에 등록되어 있습니다.
+웹 검증 파일은 `public/.well-known/assetlinks.json`이며, 배포 시
+`/.well-known/assetlinks.json`에서 리디렉션 없이 JSON으로 제공됩니다.
 
-Play Store 또는 별도 릴리스 keystore로 배포할 때는 아래 명령으로 SHA-256 값을 확인한 뒤 `assetlinks.json`에 추가하거나 교체해야 합니다.
+현재 파일에는 로컬 debug 인증서와 이 프로젝트의 release/upload 인증서 SHA-256이
+들어 있습니다. Google Play App Signing을 사용한다면 **Play Console → 출시 → 설정 →
+앱 서명**에 표시되는 `앱 서명 인증서` SHA-256도 반드시 이 파일에 추가해야 합니다.
+업로드 키의 지문만 등록하면 설치본의 TWA 검증은 통과하지 않습니다.
+
+배포 후 아래 명령으로 웹 자산과 패키지명을 확인합니다.
 
 ```bash
-keytool -list -v -keystore <release-key.jks> -alias <alias>
+npm run twa:verify-web
 ```
 
-배포된 사이트에서 다음 URL이 200으로 열려야 TWA 주소창이 숨겨집니다.
+Play 앱 서명 인증서까지 검증하려면 다음처럼 실행합니다.
 
-```text
-https://mygrade0.netlify.app/.well-known/assetlinks.json
+```bash
+TWA_SHA256="AA:BB:..." npm run twa:verify-web
+```
+
+기기 연결 후 App Link 상태는 아래 명령으로 확인할 수 있습니다.
+
+```bash
+adb shell pm get-app-links app.mygrade.twa
+adb shell am start -a android.intent.action.VIEW \
+  -c android.intent.category.BROWSABLE \
+  -d "https://mygrade0.netlify.app/analysis"
 ```

@@ -8,14 +8,9 @@ import {
   ConfidenceMeter,
   Panel,
   PrimaryLink,
-  StatTile,
   getConfidenceTextClass,
 } from "@/components/ui";
-import {
-  clamp,
-  getPredictionModelLabel,
-  round,
-} from "@/lib/grade-analysis";
+import { clamp, round } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 function useAnimatedNumber(value: number, duration = 850) {
@@ -61,23 +56,9 @@ function AnimatedPercent({
   return <>{round(animatedValue, digits).toFixed(digits)}%</>;
 }
 
-function CompactProbabilityBar({ value }: { value: number }) {
-  const animatedValue = useAnimatedNumber(clamp(value, 0, 100), 850);
-
-  return (
-    <div className="h-2 overflow-hidden rounded-none bg-blue-50">
-      <div
-        className="h-full rounded-none bg-blue-900"
-        style={{ width: `${clamp(animatedValue, 0, 100)}%` }}
-      />
-    </div>
-  );
-}
-
 export default function AnalysisPage() {
   const { input, analysis, isInitialLoading } = useGradeModel();
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
-  const gradeProbabilities = analysis.gradeProbabilities;
 
   if (isInitialLoading) return <LoadingSplash />;
 
@@ -155,45 +136,6 @@ export default function AnalysisPage() {
               </span>
             </div>
             <ConfidenceMeter value={confidencePercent} animated />
-          </div>
-        </Panel>
-
-        <div className="grid grid-cols-2 gap-3">
-          <StatTile label="표본 수" value={`${analysis.sampleSize}명`} />
-          <StatTile
-            label="기말 평균 추정"
-            value={`${round(analysis.sampleMean, 1)}점`}
-            tone="slate"
-          />
-          <StatTile
-            label="추정 방식"
-            value={getPredictionModelLabel(analysis.predictionModel)}
-            tone="green"
-          />
-          <StatTile label="분포" value={getPredictionModelLabel(analysis.predictionModel)} tone="rose" />
-        </div>
-
-        <Panel>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-base font-bold text-slate-950">추정 등급 분포</h2>
-            <span className="text-xs font-bold text-slate-400">
-              전체 등급
-            </span>
-          </div>
-          <div className="grid gap-2">
-            {gradeProbabilities.map((row) => (
-              <div key={row.grade} className="grid gap-1.5">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-bold text-slate-800">
-                    {row.grade}등급
-                  </span>
-                  <span className="text-sm font-bold text-blue-900">
-                    <AnimatedPercent value={row.probability} digits={1} />
-                  </span>
-                </div>
-                <CompactProbabilityBar value={row.probability} />
-              </div>
-            ))}
           </div>
         </Panel>
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, ClipboardList, Database, FileText, LineChart, Menu, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const tabs = [
   { href: "/", label: "입력", icon: ClipboardList },
@@ -28,6 +28,10 @@ export function AppFrame({
 }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    document.title = `${title} | 내신등급 전망대`;
+  }, [title]);
 
   return (
     <main className="min-h-dvh w-full overflow-x-hidden text-slate-900">
@@ -162,7 +166,7 @@ export function AppFrame({
                   </p>
                   <div className="mt-2 grid gap-2 border-l-2 border-blue-200 pl-3 text-xs font-semibold leading-5 text-slate-600">
                     <p>등급 배정은 10·24·32·24·10% 비율을 기준으로 계산합니다.</p>
-                    <p>표준은 정규분포, 비표준은 역정규분포, 혼합은 두 분포를 함께 반영합니다.</p>
+                    <p>표준은 정규분포, 쌍봉형은 두 봉우리 분포, 혼합은 두 분포를 함께 반영합니다.</p>
                     <p>입력한 중간·기말 점수와 친구 표본으로 등수 범위와 등급 가능성을 추정합니다.</p>
                   </div>
                 </section>
@@ -184,7 +188,7 @@ export function AppFrame({
 
               <div className="mt-auto border-t border-blue-200 pt-4">
                 <p className="text-xs font-semibold text-slate-400">만든 사람</p>
-                <p className="mt-1 text-sm font-bold text-slate-800">hwanghj09 · 황현준</p>
+                <p className="mt-1 text-sm font-bold text-slate-800">황현준(hwanghj09) · 이현승</p>
               </div>
             </aside>
           </div>
