@@ -56,9 +56,33 @@ function AnimatedPercent({
   return <>{round(animatedValue, digits).toFixed(digits)}%</>;
 }
 
+function ProbabilityPercent({ value }: { value: number }) {
+  if (value > 0 && value < 0.05) {
+    return <>0.1% 미만</>;
+  }
+
+  return <AnimatedPercent value={value} digits={1} />;
+}
+
+function CompactProbabilityBar({ value }: { value: number }) {
+  const animatedValue = useAnimatedNumber(clamp(value, 0, 100), 850);
+
+  return (
+    <div className="h-2 overflow-hidden rounded-none bg-blue-50">
+      <div
+        className="h-full rounded-none bg-blue-900"
+        style={{ width: `${clamp(animatedValue, 0, 100)}%` }}
+      />
+    </div>
+  );
+}
+
 export default function AnalysisPage() {
   const { input, analysis, isInitialLoading } = useGradeModel();
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
+  const visibleGradeProbabilities = analysis.gradeProbabilities.filter(
+    (row) => row.probability > 0,
+  );
 
   if (isInitialLoading) return <LoadingSplash />;
 
@@ -138,6 +162,30 @@ export default function AnalysisPage() {
             <ConfidenceMeter value={confidencePercent} animated />
           </div>
         </Panel>
+
+        {visibleGradeProbabilities.length > 0 ? (
+          <Panel>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-base font-bold text-slate-950">등급별 가능성</h2>
+              <span className="text-xs font-bold text-slate-400">0% 제외</span>
+            </div>
+            <div className="grid gap-2">
+              {visibleGradeProbabilities.map((row) => (
+                <div key={row.grade} className="grid gap-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-bold text-slate-800">
+                      {row.grade}등급
+                    </span>
+                    <span className="text-sm font-bold text-blue-900">
+                      <ProbabilityPercent value={row.probability} />
+                    </span>
+                  </div>
+                  <CompactProbabilityBar value={row.probability} />
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ) : null}
 
         <PrimaryLink href="/targets">상세 리포트 보기</PrimaryLink>
       </div>

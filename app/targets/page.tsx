@@ -369,7 +369,12 @@ export default function TargetsPage() {
                   formatter={(value) => {
                     const density = Number(value ?? 0);
 
-                    return [`분포 높이 ${round(density, 1)}`, "점수 분포"];
+                    return [
+                      density > 0 && density < 0.05
+                        ? "분포 높이 0.1 미만"
+                        : `분포 높이 ${round(density, 1)}`,
+                      "점수 분포",
+                    ];
                   }}
                   labelFormatter={(label, payload) => {
                     const point = payload?.[0]?.payload as

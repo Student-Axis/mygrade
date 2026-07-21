@@ -577,12 +577,19 @@ function smoothPercentileCurveWithAnchors({
   priorAnchors,
   sampleAnchors,
   spread,
+  uniformFloorWeight,
 }: {
   priorAnchors: PercentileAnchor[];
   sampleAnchors: PercentileAnchor[];
   spread: number;
+  uniformFloorWeight: number;
 }) {
-  if (sampleAnchors.length === 0) return normalizePercentileAnchors(priorAnchors);
+  if (sampleAnchors.length === 0) {
+    return applyUniformDensityFloor(
+      normalizePercentileAnchors(priorAnchors),
+      uniformFloorWeight,
+    );
+  }
 
   // Gaussian-kernel regression: 가까운 표본 앵커일수록 exp(-d²/2) 가중치를 크게 둔다.
   // 이 단계는 비모수 보정이며, 이후 누적 최대값으로 단조화해 유효한 CDF 조건
@@ -622,7 +629,29 @@ function smoothPercentileCurveWithAnchors({
     };
   });
 
-  return normalizePercentileAnchors(adjustedAnchors);
+  return applyUniformDensityFloor(
+    normalizePercentileAnchors(adjustedAnchors),
+    uniformFloorWeight,
+  );
+}
+
+/**
+ * Fε(x)=(1-ε)F(x)+ε·x/100.
+ *
+ * 친구 표본 보정 후에도 연속 점수분포의 어느 구간도 정확히 0명 밀도로 붕괴하지
+ * 않게 하는 Laplace식 균등 질량 정규화다. ε>0이면 도함수 fε(x)는 최소 ε/100으로
+ * 양수라서 쌍봉 사이의 골짜기는 낮아도 끊기지 않는다.
+ */
+function applyUniformDensityFloor(
+  curve: PercentileAnchor[],
+  uniformFloorWeight: number,
+) {
+  const weight = clamp(uniformFloorWeight, 0, 0.1);
+
+  return curve.map((anchor) => ({
+    ...anchor,
+    percentile: (1 - weight) * anchor.percentile + weight * anchor.score,
+  }));
 }
 
 function buildPercentileCurve({
@@ -662,11 +691,15 @@ function buildPercentileCurve({
     priorAnchors: bimodalPriorAnchors,
     sampleAnchors,
     spread,
+    // 쌍봉형은 두 봉우리 사이가 낮을 뿐 비어 있지는 않도록 1.5% 균등 질량을 둔다.
+    uniformFloorWeight: 0.015,
   });
   const normalCurve = smoothPercentileCurveWithAnchors({
     priorAnchors: normalPriorAnchors,
     sampleAnchors,
     spread,
+    // 정규 모델은 표본 보정으로 생길 수 있는 수치적 평탄부만 막는 작은 바닥값이다.
+    uniformFloorWeight: 0.002,
   });
 
   if (predictionModel === "normal") return normalCurve;
@@ -1171,7 +1204,10 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
 
     return {
       score: round(clamp(score, 0, 100), 2),
-      percentile: round(percentile, 2),
+      // 그래프는 인접 CDF 차분으로 밀도를 구한다. 여기서 분위수를 0.01% 단위로
+      // 반올림하면 쌍봉 사이의 작은 양의 밀도까지 0으로 사라져 가짜 골짜기가 생긴다.
+      // 계산값은 원정밀도로 보존하고, 화면 텍스트에서만 반올림한다.
+      percentile: clamp(percentile, 0, 100),
     };
   });
 

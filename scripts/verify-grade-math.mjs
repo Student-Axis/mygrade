@@ -184,4 +184,21 @@ assert.ok(
   "a truncated normal CDF must not create an artificial spike at 100 points",
 );
 
+const bimodalValleyInput = makeInput(
+  "inverseNormal",
+  [
+    [40, 40], [45, 45], [50, 50], [55, 55], [60, 60],
+  ].map(([midtermScore, finalScore]) => ({ midtermScore, finalScore })),
+  95,
+  45,
+);
+const bimodalValleyDistribution = analyzeGradeInput(bimodalValleyInput).distribution;
+const valleyPrevious = bimodalValleyDistribution.find((point) => point.score === 49.5);
+const valleyNext = bimodalValleyDistribution.find((point) => point.score === 50.5);
+
+assert.ok(
+  valleyPrevious && valleyNext && valleyNext.percentile > valleyPrevious.percentile,
+  "the bimodal valley must retain positive density instead of rounding to zero",
+);
+
 console.log("Grade math invariants verified.");

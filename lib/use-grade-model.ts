@@ -93,6 +93,13 @@ function getInputFingerprint(input: GradeInput) {
   });
 }
 
+function persistInputLocally(input: GradeInput) {
+  window.localStorage.setItem(
+    LEGACY_STORAGE_KEY,
+    JSON.stringify({ ...input, gradeScale: "5" }),
+  );
+}
+
 function timestampToMillis(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (value && typeof (value as Timestamp).toMillis === "function") {
@@ -134,9 +141,16 @@ export function useGradeModel() {
   const [sharedSamplesHidden, setSharedSamplesHidden] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState("");
+  const [documentLoadVersion, setDocumentLoadVersion] = useState(0);
   const loadedDocumentRef = useRef(false);
   const activeDocumentIdRef = useRef<string | null>(null);
   const persistedInputFingerprintRef = useRef<string | null>(null);
+  const inputRef = useRef<GradeInput>(DEFAULT_GRADE_INPUT);
+  const localDraftFingerprintRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
 
   useEffect(() => {
     activeDocumentIdRef.current = activeDocumentId;
@@ -150,25 +164,39 @@ export function useGradeModel() {
 
       try {
         const hiddenSaved = window.localStorage.getItem(SHARED_SAMPLES_HIDDEN_KEY);
+        const localSaved = window.localStorage.getItem(LEGACY_STORAGE_KEY);
         const searchParams = new URLSearchParams(window.location.search);
         const sharedData = searchParams.get("s") ?? searchParams.get("share");
         const sharedInput = sharedData ? decodeSharedGradeInput(sharedData) : null;
 
         setSharedSamplesHidden(hiddenSaved === "true");
 
-        if (sharedInput) {
-          setInput((current) =>
-            toGradeInput({
-              ...current,
-              subject: sharedInput.subject,
-              gradeScale: sharedInput.gradeScale,
-              predictionModel: sharedInput.predictionModel,
-              courseStudentCount: sharedInput.courseStudentCount,
-              midtermAverage: sharedInput.midtermAverage,
-              midtermSd: sharedInput.midtermSd,
-              friendSamples: sharedInput.friendSamples,
-            }),
+        if (localSaved) {
+          const localInput = toGradeInput(
+            JSON.parse(localSaved) as StoredGradeInput,
           );
+
+          inputRef.current = localInput;
+          localDraftFingerprintRef.current = getInputFingerprint(localInput);
+          setInput(localInput);
+        }
+
+        if (sharedInput) {
+          const nextInput = toGradeInput({
+            ...inputRef.current,
+            subject: sharedInput.subject,
+            gradeScale: sharedInput.gradeScale,
+            predictionModel: sharedInput.predictionModel,
+            courseStudentCount: sharedInput.courseStudentCount,
+            midtermAverage: sharedInput.midtermAverage,
+            midtermSd: sharedInput.midtermSd,
+            friendSamples: sharedInput.friendSamples,
+          });
+
+          inputRef.current = nextInput;
+          localDraftFingerprintRef.current = getInputFingerprint(nextInput);
+          persistInputLocally(nextInput);
+          setInput(nextInput);
           setShareImported(true);
           setSharedSamplesHidden(true);
           window.localStorage.setItem(SHARED_SAMPLES_HIDDEN_KEY, "true");
@@ -321,14 +349,25 @@ export function useGradeModel() {
           if (data?.input) {
             const nextInput = toGradeInput(data.input as Partial<GradeInput>);
             const nextFingerprint = getInputFingerprint(nextInput);
+            const currentFingerprint = getInputFingerprint(inputRef.current);
+            const hasUnsavedLocalDraft =
+              localDraftFingerprintRef.current === currentFingerprint &&
+              currentFingerprint !== nextFingerprint;
 
             persistedInputFingerprintRef.current = nextFingerprint;
-            setInput((current) =>
-              getInputFingerprint(current) === nextFingerprint ? current : nextInput,
-            );
+
+            if (!hasUnsavedLocalDraft) {
+              localDraftFingerprintRef.current = null;
+              inputRef.current = nextInput;
+              persistInputLocally(nextInput);
+              setInput((current) =>
+                getInputFingerprint(current) === nextFingerprint ? current : nextInput,
+              );
+            }
           }
 
           loadedDocumentRef.current = true;
+          setDocumentLoadVersion((version) => version + 1);
           setSyncStatus("saved");
           setSyncMessage("저장됨");
           setInitialDataReady(true);
@@ -379,6 +418,9 @@ export function useGradeModel() {
         );
 
         persistedInputFingerprintRef.current = inputFingerprint;
+        if (getInputFingerprint(inputRef.current) === inputFingerprint) {
+          localDraftFingerprintRef.current = null;
+        }
         setSyncStatus("saved");
         setSyncMessage("저장됨");
       } catch (error) {
@@ -388,15 +430,30 @@ export function useGradeModel() {
     }, 650);
 
     return () => window.clearTimeout(timeout);
-  }, [user, activeDocumentId, input]);
+  }, [user, activeDocumentId, input, documentLoadVersion]);
 
   const analysis = useMemo(() => analyzeGradeInput(input), [input]);
 
   function updateInput<Key extends keyof GradeInput>(key: Key, value: GradeInput[Key]) {
-    setInput((current) => ({ ...current, [key]: value, gradeScale: "5" }));
+    setInput((current) => {
+      const nextInput: GradeInput = {
+        ...current,
+        [key]: value,
+        gradeScale: "5",
+      };
+
+      inputRef.current = nextInput;
+      localDraftFingerprintRef.current = getInputFingerprint(nextInput);
+      persistInputLocally(nextInput);
+
+      return nextInput;
+    });
   }
 
   function resetInput() {
+    inputRef.current = DEFAULT_GRADE_INPUT;
+    localDraftFingerprintRef.current = getInputFingerprint(DEFAULT_GRADE_INPUT);
+    persistInputLocally(DEFAULT_GRADE_INPUT);
     setInput(DEFAULT_GRADE_INPUT);
     setSharedSamplesHidden(false);
     window.localStorage.removeItem(SHARED_SAMPLES_HIDDEN_KEY);
