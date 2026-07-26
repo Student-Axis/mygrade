@@ -6,7 +6,6 @@ import {
   ChevronDown,
   Check,
   Link2,
-  LockKeyhole,
   LogIn,
   LogOut,
   Plus,
@@ -123,7 +122,6 @@ export default function InputPage() {
     resetInput,
     analysis,
     shareImported,
-    sharedSamplesHidden,
     user,
     authReady,
     isInitialLoading,
@@ -294,7 +292,7 @@ export default function InputPage() {
           />
         }
         action={
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
             <Link
               href="/documents"
               className="inline-flex h-8 items-center rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-900 transition hover:bg-blue-100"
@@ -485,12 +483,7 @@ export default function InputPage() {
             </div>
           </form>
           <div className="mt-3 min-h-12 rounded-none border border-blue-200 bg-white/70 p-2">
-            {sharedSamplesHidden && input.friendSamples.length > 0 ? (
-              <div className="flex min-h-12 items-center gap-2 rounded-none border border-blue-200 bg-white px-3 py-2 text-sm font-bold text-slate-600">
-                <LockKeyhole className="h-4 w-4 text-blue-900" />
-                공유 표본 {input.friendSamples.length}명 비공개
-              </div>
-            ) : input.friendSamples.length > 0 ? (
+            {input.friendSamples.length > 0 ? (
               <div className="grid gap-2">
                 {sortedFriendSamples.map(({ sample, index }) => (
                   <div
@@ -523,7 +516,7 @@ export default function InputPage() {
               </p>
             )}
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
             <StatTile
               label="기말 추정"
               value={analysis.sampleSize > 0 ? `${round(analysis.sampleMean, 1)}점` : "-"}

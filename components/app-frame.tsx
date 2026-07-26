@@ -65,8 +65,8 @@ export function AppFrame({
               </Link>
             </div>
             {action ? (
-              <div className="w-full overflow-x-auto sm:w-auto sm:overflow-visible">
-                <div className="flex min-w-max justify-end">{action}</div>
+              <div className="w-full min-w-0 sm:w-auto">
+                <div className="flex flex-wrap justify-end gap-y-1.5">{action}</div>
               </div>
             ) : null}
           </div>

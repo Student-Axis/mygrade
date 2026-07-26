@@ -171,7 +171,7 @@ export function SubjectSelect({
   const optionListId = `${inputId}-2022-subjects`;
 
   return (
-    <label htmlFor={inputId} className="grid gap-2">
+    <label htmlFor={inputId} className="grid min-w-0 gap-2">
       <span className="text-sm font-bold text-slate-700">
         {label} <span className="text-xs text-slate-400">(2022 개정)</span>
       </span>
@@ -188,7 +188,7 @@ export function SubjectSelect({
         placeholder="과목명을 검색하세요"
         autoComplete="off"
         className={[
-          "h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white",
+          "h-12 w-full min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white",
           className,
         ].join(" ")}
       />
@@ -223,7 +223,7 @@ export function NumberField({
   className?: string;
 }) {
   return (
-    <label className="grid gap-2">
+    <label className="grid min-w-0 gap-2">
       <span className="text-sm font-bold text-slate-700">{label}</span>
       <input
         id={id}
@@ -238,7 +238,7 @@ export function NumberField({
           onChange(rawValue === "" ? "" : clamp(Number(rawValue), min, max));
         }}
         className={[
-          "h-12 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white",
+          "h-12 w-full min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-900 outline-none transition focus:border-blue-700 focus:bg-white",
           className,
         ].join(" ")}
       />
@@ -254,7 +254,7 @@ export function PredictionModelSwitch({
   onChange: (value: PredictionModel) => void;
 }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2">
       <span className="text-sm font-bold text-slate-700">추정 방식</span>
       <div className="grid min-h-12 grid-cols-3 border border-blue-200 bg-white/70 p-1">
         {PREDICTION_MODEL_OPTIONS.map((option) => {

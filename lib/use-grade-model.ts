@@ -31,7 +31,6 @@ import { decodeSharedGradeInput } from "./grade-share";
 
 const LEGACY_STORAGE_KEY = "mygrade.input.v4";
 const ACTIVE_DOCUMENT_KEY = "mygrade.activeDocument.v1";
-const SHARED_SAMPLES_HIDDEN_KEY = "mygrade.sharedSamplesHidden.v1";
 
 export type GradeUser = {
   uid: string;
@@ -138,7 +137,6 @@ export function useGradeModel() {
   const [documents, setDocuments] = useState<GradeDocumentMeta[]>([]);
   const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
   const [shareImported, setShareImported] = useState(false);
-  const [sharedSamplesHidden, setSharedSamplesHidden] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState("");
   const [documentLoadVersion, setDocumentLoadVersion] = useState(0);
@@ -163,13 +161,10 @@ export function useGradeModel() {
       if (cancelled) return;
 
       try {
-        const hiddenSaved = window.localStorage.getItem(SHARED_SAMPLES_HIDDEN_KEY);
         const localSaved = window.localStorage.getItem(LEGACY_STORAGE_KEY);
         const searchParams = new URLSearchParams(window.location.search);
         const sharedData = searchParams.get("s") ?? searchParams.get("share");
         const sharedInput = sharedData ? decodeSharedGradeInput(sharedData) : null;
-
-        setSharedSamplesHidden(hiddenSaved === "true");
 
         if (localSaved) {
           const localInput = toGradeInput(
@@ -198,8 +193,6 @@ export function useGradeModel() {
           persistInputLocally(nextInput);
           setInput(nextInput);
           setShareImported(true);
-          setSharedSamplesHidden(true);
-          window.localStorage.setItem(SHARED_SAMPLES_HIDDEN_KEY, "true");
           window.history.replaceState(null, "", window.location.pathname);
           loadedDocumentRef.current = true;
         }
@@ -455,8 +448,6 @@ export function useGradeModel() {
     localDraftFingerprintRef.current = getInputFingerprint(DEFAULT_GRADE_INPUT);
     persistInputLocally(DEFAULT_GRADE_INPUT);
     setInput(DEFAULT_GRADE_INPUT);
-    setSharedSamplesHidden(false);
-    window.localStorage.removeItem(SHARED_SAMPLES_HIDDEN_KEY);
   }
 
   async function signInWithGoogle() {
@@ -589,7 +580,6 @@ export function useGradeModel() {
     resetInput,
     analysis,
     shareImported,
-    sharedSamplesHidden,
     user,
     authReady,
     isInitialLoading: !initialDataReady,

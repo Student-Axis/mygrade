@@ -170,6 +170,10 @@ export default function TargetsPage() {
     analysis.gradeRows,
     analysis.likelyGrade,
   ]);
+  const gradeProbabilityByGrade = useMemo(
+    () => new Map(analysis.gradeProbabilities.map((row) => [row.grade, row.probability])),
+    [analysis.gradeProbabilities],
+  );
 
   const currentGradeRow = analysis.gradeRows.find(
     (row) => row.grade === analysis.likelyGrade,
@@ -263,47 +267,60 @@ export default function TargetsPage() {
         </Panel>
 
         <Panel id="targets" className="scroll-mt-28">
-          <SectionTitle title="등급별 추정 컷" />
+          <SectionTitle title="등급별 추정 컷 (중앙값 기준)" />
+          <p className="mb-3 text-sm font-semibold leading-6 text-slate-600">
+            추정 컷은 현재 입력값의 중앙 추정치입니다. 아래 가능성은 표본과 점수 변동에
+            따른 등수 오차까지 반영하므로, 컷을 넘더라도 다른 등급의 가능성이 더 높게
+            나타날 수 있습니다.
+          </p>
           <div className="overflow-x-auto rounded-none border border-blue-200 bg-white">
-            <table className="w-full min-w-[29rem] border-collapse text-left sm:min-w-[34rem]">
+            <table className="w-full min-w-[36rem] border-collapse text-left sm:min-w-[40rem]">
               <thead className="bg-blue-50/80 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-2 py-2 sm:px-3">등급</th>
                   <th className="px-2 py-2 sm:px-3">범위</th>
-                  <th className="px-2 py-2 text-right sm:px-3">추정 컷</th>
-                  <th className="px-2 py-2 text-right sm:px-3">상태</th>
+                  <th className="px-2 py-2 text-right sm:px-3">중앙 추정 컷</th>
+                  <th className="px-2 py-2 text-right sm:px-3">등급 가능성</th>
+                  <th className="px-2 py-2 text-right sm:px-3">중앙값 판정</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-blue-100">
-                {analysis.gradeRows.map((row) => (
-                  <tr key={row.grade} className="text-sm font-bold text-slate-800">
-                    <td className="px-2 py-2 text-slate-950 sm:px-3">{row.grade}등급</td>
-                    <td className="px-2 py-2 text-xs text-slate-500 sm:px-3">
-                      비율 {row.ratioPercent}% · 누적 {row.cumulativeTopPercent}%
-                      {` · ${row.cutoffRank}등까지`}
-                    </td>
-                    <td className="px-2 py-2 text-right text-slate-700 sm:px-3">
-                      {row.cumulativeTopPercent === 100
-                        ? "-"
-                        : `${round(row.cutoffCompositeScore, 1)}점`}
-                    </td>
-                    <td className="px-2 py-2 text-right sm:px-3">
-                      <span
-                        className={[
-                          "inline-flex h-7 items-center gap-1 rounded-none border px-2 text-[11px] font-bold",
-                          statusClass(row.status),
-                        ].join(" ")}
-                      >
-                        {row.status === "충족" ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : row.status === "불가능" ? (
-                          <CircleAlert className="h-3.5 w-3.5" />
-                        ) : null}
-                        {row.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {analysis.gradeRows.map((row) => {
+                  const probability = gradeProbabilityByGrade.get(row.grade) ?? 0;
+
+                  return (
+                    <tr key={row.grade} className="text-sm font-bold text-slate-800">
+                      <td className="px-2 py-2 text-slate-950 sm:px-3">{row.grade}등급</td>
+                      <td className="px-2 py-2 text-xs text-slate-500 sm:px-3">
+                        비율 {row.ratioPercent}% · 누적 {row.cumulativeTopPercent}%
+                        {` · ${row.cutoffRank}등까지`}
+                      </td>
+                      <td className="px-2 py-2 text-right text-slate-700 sm:px-3">
+                        {row.cumulativeTopPercent === 100
+                          ? "-"
+                          : `${round(row.cutoffCompositeScore, 1)}점`}
+                      </td>
+                      <td className="px-2 py-2 text-right text-blue-900 sm:px-3">
+                        {round(probability, 0)}%
+                      </td>
+                      <td className="px-2 py-2 text-right sm:px-3">
+                        <span
+                          className={[
+                            "inline-flex h-7 items-center gap-1 rounded-none border px-2 text-[11px] font-bold",
+                            statusClass(row.status),
+                          ].join(" ")}
+                        >
+                          {row.status === "충족" ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : row.status === "불가능" ? (
+                            <CircleAlert className="h-3.5 w-3.5" />
+                          ) : null}
+                          {row.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

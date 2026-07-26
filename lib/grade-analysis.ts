@@ -113,7 +113,7 @@ type PercentileAnchor = {
 export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
   gradeScale: "5",
-  predictionModel: "hybrid",
+  predictionModel: "inverseNormal",
   courseStudentCount: "",
   myMidtermScore: "",
   midtermAverage: "",
