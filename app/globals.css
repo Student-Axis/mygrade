@@ -21,8 +21,15 @@ body {
 
 input,
 textarea,
+select,
 button {
   font: inherit;
+}
+
+input,
+textarea,
+select {
+  max-width: 100%;
 }
 
 input[type="range"] {
