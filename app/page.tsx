@@ -390,17 +390,16 @@ export default function InputPage() {
                 updateInput("myFinalScore", value === "" ? "" : clamp(value, 0, 100))
               }
             />
+            <NumberField
+              id="midterm-average"
+              className={highlightedInputId === "midterm-average" ? "ring-2 ring-rose-400" : ""}
+              label={usesStandardStats ? "중간 평균" : "중간 평균 (선택)"}
+              value={input.midtermAverage}
+              min={0}
+              max={100}
+              onChange={(value) => updateInput("midtermAverage", value)}
+            />
             {usesStandardStats ? (
-              <>
-                <NumberField
-                  id="midterm-average"
-                  className={highlightedInputId === "midterm-average" ? "ring-2 ring-rose-400" : ""}
-                  label="중간 평균"
-                  value={input.midtermAverage}
-                  min={0}
-                  max={100}
-                  onChange={(value) => updateInput("midtermAverage", value)}
-                />
                 <NumberField
                   id="midterm-sd"
                   className={highlightedInputId === "midterm-sd" ? "ring-2 ring-rose-400" : ""}
@@ -411,7 +410,6 @@ export default function InputPage() {
                   step={0.1}
                   onChange={(value) => updateInput("midtermSd", value)}
                 />
-              </>
             ) : null}
           </div>
         </InputSection>
@@ -517,10 +515,15 @@ export default function InputPage() {
             )}
           </div>
           <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
-            <StatTile
-              label="기말 추정"
-              value={analysis.sampleSize > 0 ? `${round(analysis.sampleMean, 1)}점` : "-"}
-            />
+            {analysis.estimatedFinalAverageFromCumulative50Cutoff !== null ? (
+              <StatTile
+                label="기말 평균 추정"
+                value={`${round(
+                  analysis.estimatedFinalAverageFromCumulative50Cutoff,
+                  1,
+                )}점`}
+              />
+            ) : null}
             <StatTile
               label="점수 변화"
               value={

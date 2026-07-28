@@ -111,6 +111,10 @@ function assertAnalysisInvariants(analysis, input) {
   assert.ok(analysis.rankRangeStart <= analysis.rankRangeEnd);
   assert.ok(analysis.rankRangeEnd <= courseStudentCount);
   assert.ok(Number.isFinite(analysis.zScore));
+  approximatelyEqual(
+    analysis.estimatedFinalAverageFromCumulative50Cutoff,
+    2 * analysis.cumulative50Cutoff - input.midtermAverage,
+  );
 
   analysis.gradeRows.slice(0, -1).forEach((row, index) => {
     approximatelyEqual(
@@ -124,6 +128,22 @@ function assertAnalysisInvariants(analysis, input) {
     );
   });
 }
+
+const optionalMidtermAverageInput = {
+  ...makeInput("inverseNormal", [
+    { midtermScore: 60, finalScore: 65 },
+    { midtermScore: 70, finalScore: 75 },
+  ]),
+  midtermAverage: "",
+};
+const optionalMidtermAverageAnalysis = analyzeGradeInput(
+  optionalMidtermAverageInput,
+);
+assert.equal(optionalMidtermAverageAnalysis.isReady, true);
+assert.equal(
+  optionalMidtermAverageAnalysis.estimatedFinalAverageFromCumulative50Cutoff,
+  null,
+);
 
 approximatelyEqual(mean([1, 2, 3]), 2);
 approximatelyEqual(sampleStandardDeviation([1, 2, 3]), 1);

@@ -71,6 +71,8 @@ export type GradeAnalysis = {
   confidence95Score: number;
   confidencePercent: number;
   compositeAverage: number;
+  cumulative50Cutoff: number;
+  estimatedFinalAverageFromCumulative50Cutoff: number | null;
   compositeSd: number;
   myCompositeScore: number;
   zScore: number;
@@ -1123,6 +1125,11 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     compositeSd,
     predictionModel,
   });
+  const cumulative50Cutoff = scoreAtPercentile(50, percentileCurve);
+  const estimatedFinalAverageFromCumulative50Cutoff =
+    midtermAverageInput === null
+      ? null
+      : 2 * cumulative50Cutoff - clamp(midtermAverageInput, 0, 100);
   const myPercentileBelow = percentileAtScore(myCompositeScore, percentileCurve);
   // 모델별 CDF에서 p=F(x)를 얻은 뒤 z=Φ⁻¹(p)로 바꾼 normal-equivalent z-score다.
   // 쌍봉형 모델에서도 분위수의 상대적 위치를 공통 척도로 표시할 수 있다.
@@ -1303,6 +1310,8 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     confidence95Score,
     confidencePercent,
     compositeAverage,
+    cumulative50Cutoff,
+    estimatedFinalAverageFromCumulative50Cutoff,
     compositeSd,
     myCompositeScore,
     zScore,

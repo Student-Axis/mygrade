@@ -1,25 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from "firebase/auth";
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  type Timestamp,
-} from "firebase/firestore";
+import type { User } from "firebase/auth";
 import { getFirebaseClient } from "./firebase";
 import {
   analyzeGradeInput,
@@ -101,8 +83,11 @@ function persistInputLocally(input: GradeInput) {
 
 function timestampToMillis(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (value && typeof (value as Timestamp).toMillis === "function") {
-    return (value as Timestamp).toMillis();
+  if (
+    value &&
+    typeof (value as { toMillis?: unknown }).toMillis === "function"
+  ) {
+    return (value as { toMillis: () => number }).toMillis();
   }
 
   return Date.now();
@@ -198,6 +183,8 @@ export function useGradeModel() {
         }
       } catch {
         setInput(DEFAULT_GRADE_INPUT);
+      } finally {
+        setInitialDataReady(true);
       }
     });
 
@@ -207,37 +194,71 @@ export function useGradeModel() {
   }, []);
 
   useEffect(() => {
-    try {
-      const { auth } = getFirebaseClient();
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    let idleCallbackId: number | undefined;
+    let timeoutId: number | undefined;
+    const idleApi = window as unknown as {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
 
-      return onAuthStateChanged(
-        auth,
-        (firebaseUser) => {
-          setUser(firebaseUser ? toGradeUser(firebaseUser) : null);
-          setAuthReady(true);
-          setInitialDataReady(!firebaseUser);
-        },
-        (error) => {
+    const connectAuth = () => {
+      void getFirebaseClient()
+        .then(({ auth, authModule }) => {
+          if (cancelled) return;
+
+          unsubscribe = authModule.onAuthStateChanged(
+            auth,
+            (firebaseUser) => {
+              setUser(firebaseUser ? toGradeUser(firebaseUser) : null);
+              setAuthReady(true);
+              if (!firebaseUser) setInitialDataReady(true);
+            },
+            (error) => {
+              setSyncStatus("error");
+              setSyncMessage(error.message);
+              setAuthReady(true);
+              setInitialDataReady(true);
+            },
+          );
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
           setSyncStatus("error");
-          setSyncMessage(error.message);
+          setSyncMessage(error instanceof Error ? error.message : "Firebase Auth 연결 실패");
           setAuthReady(true);
           setInitialDataReady(true);
-        },
-      );
-    } catch (error) {
-      queueMicrotask(() => {
-        setSyncStatus("error");
-        setSyncMessage(error instanceof Error ? error.message : "Firebase Auth 연결 실패");
-        setAuthReady(true);
-        setInitialDataReady(true);
-      });
+        });
+    };
+
+    if (idleApi.requestIdleCallback) {
+      idleCallbackId = idleApi.requestIdleCallback(connectAuth, { timeout: 1200 });
+    } else {
+      timeoutId = window.setTimeout(connectAuth, 0);
     }
+
+    return () => {
+      cancelled = true;
+      if (idleCallbackId !== undefined) {
+        idleApi.cancelIdleCallback?.(idleCallbackId);
+      }
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+      unsubscribe?.();
+    };
   }, []);
 
   useEffect(() => {
     if (!user) {
-      setDocuments([]);
-      setActiveDocumentId(null);
+      queueMicrotask(() => {
+        setDocuments([]);
+        setActiveDocumentId(null);
+      });
       persistedInputFingerprintRef.current = null;
       loadedDocumentRef.current = true;
       return;
@@ -248,76 +269,97 @@ export function useGradeModel() {
       setSyncMessage("문서함 불러오는 중");
     });
 
-    try {
-      const { db } = getFirebaseClient();
-      const documentsRef = collection(db, "gradeUsers", user.uid, "documents");
-      const documentsQuery = query(documentsRef, orderBy("updatedAt", "desc"));
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
-      return onSnapshot(
-        documentsQuery,
-        async (snapshot) => {
-          const nextDocuments = snapshot.docs.map((documentSnapshot) => {
-            const data = documentSnapshot.data();
+    void getFirebaseClient()
+      .then(({ db, firestoreModule }) => {
+        if (cancelled) return;
 
-            return {
-              id: documentSnapshot.id,
-              title:
-                typeof data.title === "string" && data.title.trim()
-                  ? data.title
-                  : "새 성적 문서",
-              subject:
-                typeof data.subject === "string" && data.subject.trim()
-                  ? data.subject
-                  : "과목 미정",
-              updatedAt: timestampToMillis(data.updatedAt),
-              createdAt: timestampToMillis(data.createdAt),
-            };
-          });
-          const activeDocumentStorageKey = getActiveDocumentStorageKey(user.uid);
-          const savedDocumentId = window.localStorage.getItem(activeDocumentStorageKey);
-          const nextActiveDocument =
-            nextDocuments.find((item) => item.id === activeDocumentIdRef.current) ??
-            nextDocuments.find((item) => item.id === savedDocumentId) ??
-            nextDocuments[0];
+        const documentsRef = firestoreModule.collection(
+          db,
+          "gradeUsers",
+          user.uid,
+          "documents",
+        );
+        const documentsQuery = firestoreModule.query(
+          documentsRef,
+          firestoreModule.orderBy("updatedAt", "desc"),
+        );
 
-          setDocuments(nextDocuments);
+        unsubscribe = firestoreModule.onSnapshot(
+          documentsQuery,
+          async (snapshot) => {
+            if (cancelled) return;
 
-          if (nextActiveDocument) {
-            setActiveDocumentId(nextActiveDocument.id);
-            window.localStorage.setItem(activeDocumentStorageKey, nextActiveDocument.id);
-          } else {
-            const legacySaved = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-            const legacyInput = legacySaved
-              ? toGradeInput(JSON.parse(legacySaved) as StoredGradeInput)
-              : DEFAULT_GRADE_INPUT;
-            const createdDocument = await addDoc(documentsRef, {
-              title: getDocumentTitle(legacyInput),
-              subject: getDocumentSubject(legacyInput),
-              input: legacyInput,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
+            const nextDocuments = snapshot.docs.map((documentSnapshot) => {
+              const data = documentSnapshot.data();
+
+              return {
+                id: documentSnapshot.id,
+                title:
+                  typeof data.title === "string" && data.title.trim()
+                    ? data.title
+                    : "새 성적 문서",
+                subject:
+                  typeof data.subject === "string" && data.subject.trim()
+                    ? data.subject
+                    : "과목 미정",
+                updatedAt: timestampToMillis(data.updatedAt),
+                createdAt: timestampToMillis(data.createdAt),
+              };
             });
+            const activeDocumentStorageKey = getActiveDocumentStorageKey(user.uid);
+            const savedDocumentId = window.localStorage.getItem(activeDocumentStorageKey);
+            const nextActiveDocument =
+              nextDocuments.find((item) => item.id === activeDocumentIdRef.current) ??
+              nextDocuments.find((item) => item.id === savedDocumentId) ??
+              nextDocuments[0];
 
-            setActiveDocumentId(createdDocument.id);
-            window.localStorage.setItem(activeDocumentStorageKey, createdDocument.id);
-          }
+            setDocuments(nextDocuments);
 
-          setSyncStatus("saved");
-          setSyncMessage("문서함 동기화됨");
-        },
-        (error) => {
-          setSyncStatus("error");
-          setSyncMessage(error.message);
-          setInitialDataReady(true);
-        },
-      );
-    } catch (error) {
-      queueMicrotask(() => {
+            if (nextActiveDocument) {
+              setActiveDocumentId(nextActiveDocument.id);
+              window.localStorage.setItem(activeDocumentStorageKey, nextActiveDocument.id);
+            } else {
+              const legacySaved = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+              const legacyInput = legacySaved
+                ? toGradeInput(JSON.parse(legacySaved) as StoredGradeInput)
+                : DEFAULT_GRADE_INPUT;
+              const createdDocument = await firestoreModule.addDoc(documentsRef, {
+                title: getDocumentTitle(legacyInput),
+                subject: getDocumentSubject(legacyInput),
+                input: legacyInput,
+                createdAt: firestoreModule.serverTimestamp(),
+                updatedAt: firestoreModule.serverTimestamp(),
+              });
+
+              if (cancelled) return;
+              setActiveDocumentId(createdDocument.id);
+              window.localStorage.setItem(activeDocumentStorageKey, createdDocument.id);
+            }
+
+            setSyncStatus("saved");
+            setSyncMessage("문서함 동기화됨");
+          },
+          (error) => {
+            setSyncStatus("error");
+            setSyncMessage(error.message);
+            setInitialDataReady(true);
+          },
+        );
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
         setSyncStatus("error");
         setSyncMessage(error instanceof Error ? error.message : "Firestore 연결 실패");
         setInitialDataReady(true);
       });
-    }
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [user]);
 
   useEffect(() => {
@@ -330,56 +372,74 @@ export function useGradeModel() {
       setSyncMessage("문서 여는 중");
     });
 
-    try {
-      const { db } = getFirebaseClient();
-      const documentRef = doc(db, "gradeUsers", user.uid, "documents", activeDocumentId);
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
-      return onSnapshot(
-        documentRef,
-        (snapshot) => {
-          const data = snapshot.data();
+    void getFirebaseClient()
+      .then(({ db, firestoreModule }) => {
+        if (cancelled) return;
 
-          if (data?.input) {
-            const nextInput = toGradeInput(data.input as Partial<GradeInput>);
-            const nextFingerprint = getInputFingerprint(nextInput);
-            const currentFingerprint = getInputFingerprint(inputRef.current);
-            const hasUnsavedLocalDraft =
-              localDraftFingerprintRef.current === currentFingerprint &&
-              currentFingerprint !== nextFingerprint;
+        const documentRef = firestoreModule.doc(
+          db,
+          "gradeUsers",
+          user.uid,
+          "documents",
+          activeDocumentId,
+        );
 
-            persistedInputFingerprintRef.current = nextFingerprint;
+        unsubscribe = firestoreModule.onSnapshot(
+          documentRef,
+          (snapshot) => {
+            if (cancelled) return;
 
-            if (!hasUnsavedLocalDraft) {
-              localDraftFingerprintRef.current = null;
-              inputRef.current = nextInput;
-              persistInputLocally(nextInput);
-              setInput((current) =>
-                getInputFingerprint(current) === nextFingerprint ? current : nextInput,
-              );
+            const data = snapshot.data();
+
+            if (data?.input) {
+              const nextInput = toGradeInput(data.input as Partial<GradeInput>);
+              const nextFingerprint = getInputFingerprint(nextInput);
+              const currentFingerprint = getInputFingerprint(inputRef.current);
+              const hasUnsavedLocalDraft =
+                localDraftFingerprintRef.current === currentFingerprint &&
+                currentFingerprint !== nextFingerprint;
+
+              persistedInputFingerprintRef.current = nextFingerprint;
+
+              if (!hasUnsavedLocalDraft) {
+                localDraftFingerprintRef.current = null;
+                inputRef.current = nextInput;
+                persistInputLocally(nextInput);
+                setInput((current) =>
+                  getInputFingerprint(current) === nextFingerprint ? current : nextInput,
+                );
+              }
             }
-          }
 
-          loadedDocumentRef.current = true;
-          setDocumentLoadVersion((version) => version + 1);
-          setSyncStatus("saved");
-          setSyncMessage("저장됨");
-          setInitialDataReady(true);
-        },
-        (error) => {
-          loadedDocumentRef.current = true;
-          setSyncStatus("error");
-          setSyncMessage(error.message);
-          setInitialDataReady(true);
-        },
-      );
-    } catch (error) {
-      loadedDocumentRef.current = true;
-      queueMicrotask(() => {
+            loadedDocumentRef.current = true;
+            setDocumentLoadVersion((version) => version + 1);
+            setSyncStatus("saved");
+            setSyncMessage("저장됨");
+            setInitialDataReady(true);
+          },
+          (error) => {
+            loadedDocumentRef.current = true;
+            setSyncStatus("error");
+            setSyncMessage(error.message);
+            setInitialDataReady(true);
+          },
+        );
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        loadedDocumentRef.current = true;
         setSyncStatus("error");
         setSyncMessage(error instanceof Error ? error.message : "Firestore 문서 열기 실패");
         setInitialDataReady(true);
       });
-    }
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [user, activeDocumentId]);
 
   useEffect(() => {
@@ -393,10 +453,16 @@ export function useGradeModel() {
 
     const timeout = window.setTimeout(async () => {
       try {
-        const { db } = getFirebaseClient();
-        const documentRef = doc(db, "gradeUsers", user.uid, "documents", activeDocumentId);
+        const { db, firestoreModule } = await getFirebaseClient();
+        const documentRef = firestoreModule.doc(
+          db,
+          "gradeUsers",
+          user.uid,
+          "documents",
+          activeDocumentId,
+        );
 
-        await setDoc(
+        await firestoreModule.setDoc(
           documentRef,
           {
             title: getDocumentTitle(input),
@@ -405,7 +471,7 @@ export function useGradeModel() {
               ...input,
               gradeScale: "5",
             },
-            updatedAt: serverTimestamp(),
+            updatedAt: firestoreModule.serverTimestamp(),
           },
           { merge: true },
         );
@@ -452,11 +518,11 @@ export function useGradeModel() {
 
   async function signInWithGoogle() {
     try {
-      const { auth, googleProvider } = getFirebaseClient();
+      const { auth, googleProvider, authModule } = await getFirebaseClient();
 
       setSyncStatus("loading");
       setSyncMessage("Google 로그인 중");
-      await signInWithPopup(auth, googleProvider);
+      await authModule.signInWithPopup(auth, googleProvider);
     } catch (error) {
       setSyncStatus("error");
       setSyncMessage(error instanceof Error ? error.message : "Google 로그인 실패");
@@ -465,9 +531,9 @@ export function useGradeModel() {
 
   async function signOutAccount() {
     try {
-      const { auth } = getFirebaseClient();
+      const { auth, authModule } = await getFirebaseClient();
 
-      await signOut(auth);
+      await authModule.signOut(auth);
     } catch (error) {
       setSyncStatus("error");
       setSyncMessage(error instanceof Error ? error.message : "로그아웃 실패");
@@ -486,14 +552,19 @@ export function useGradeModel() {
     if (!user) return;
 
     try {
-      const { db } = getFirebaseClient();
-      const documentsRef = collection(db, "gradeUsers", user.uid, "documents");
-      const createdDocument = await addDoc(documentsRef, {
+      const { db, firestoreModule } = await getFirebaseClient();
+      const documentsRef = firestoreModule.collection(
+        db,
+        "gradeUsers",
+        user.uid,
+        "documents",
+      );
+      const createdDocument = await firestoreModule.addDoc(documentsRef, {
         title: "새 성적 문서",
         subject: "과목 미정",
         input: DEFAULT_GRADE_INPUT,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: firestoreModule.serverTimestamp(),
+        updatedAt: firestoreModule.serverTimestamp(),
       });
 
       setActiveDocumentId(createdDocument.id);
@@ -516,9 +587,11 @@ export function useGradeModel() {
     if (!user) return;
 
     try {
-      const { db } = getFirebaseClient();
+      const { db, firestoreModule } = await getFirebaseClient();
 
-      await deleteDoc(doc(db, "gradeUsers", user.uid, "documents", documentId));
+      await firestoreModule.deleteDoc(
+        firestoreModule.doc(db, "gradeUsers", user.uid, "documents", documentId),
+      );
 
       if (documentId === activeDocumentId) {
         const nextDocument = documents.find((item) => item.id !== documentId);
@@ -541,12 +614,12 @@ export function useGradeModel() {
     if (!user) return;
 
     try {
-      const { db } = getFirebaseClient();
-      const documentsQuery = query(
-        collection(db, "gradeUsers", user.uid, "documents"),
-        orderBy("updatedAt", "desc"),
+      const { db, firestoreModule } = await getFirebaseClient();
+      const documentsQuery = firestoreModule.query(
+        firestoreModule.collection(db, "gradeUsers", user.uid, "documents"),
+        firestoreModule.orderBy("updatedAt", "desc"),
       );
-      const snapshot = await getDocs(documentsQuery);
+      const snapshot = await firestoreModule.getDocs(documentsQuery);
 
       setDocuments(
         snapshot.docs.map((documentSnapshot) => {

@@ -120,6 +120,7 @@ export function AppFrame({
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  prefetch={false}
                   className={className}
                 >
                   <Icon className="h-5 w-5" />
