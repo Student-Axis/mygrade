@@ -2,14 +2,49 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ClipboardList, Database, FileText, LineChart, Menu, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ClipboardList,
+  Database,
+  FileText,
+  LineChart,
+  Menu,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+
+const TUTORIAL_STORAGE_KEY = "mygrade.tutorial.v1.completed";
 
 const tabs = [
   { href: "/", label: "입력", icon: ClipboardList },
   { href: "/analysis", label: "요약", icon: FileText },
   { href: "/targets", label: "상세", icon: LineChart },
 ];
+
+const tutorialSteps = [
+  {
+    title: "과목과 내 점수를 입력하세요",
+    description:
+      "과목, 수강 인원, 중간·기말 점수를 입력하면 내 합산점수를 계산할 수 있어요.",
+    icon: ClipboardList,
+  },
+  {
+    title: "친구 표본을 추가하세요",
+    description:
+      "친구들의 중간·기말 점수를 함께 입력할수록 기말 분포와 예상 등급을 더 구체적으로 분석해요.",
+    icon: Database,
+  },
+  {
+    title: "요약과 상세 결과를 확인하세요",
+    description:
+      "아래 메뉴에서 예상 등수·등급 가능성과 등급별 목표점수, 점수 분포를 확인할 수 있어요.",
+    icon: LineChart,
+  },
+] as const;
 
 export function AppFrame({
   title,
@@ -28,10 +63,74 @@ export function AppFrame({
 }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(0);
 
   useEffect(() => {
     document.title = `${title} | 내신등급 전망대`;
   }, [title]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let shouldOpen = true;
+
+    try {
+      shouldOpen = window.localStorage.getItem(TUTORIAL_STORAGE_KEY) !== "true";
+    } catch {
+      shouldOpen = true;
+    }
+
+    if (shouldOpen) {
+      queueMicrotask(() => {
+        if (!cancelled) setTutorialOpen(true);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!tutorialOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        completeTutorial();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [tutorialOpen]);
+
+  function completeTutorial() {
+    try {
+      window.localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
+    } catch {
+      // 저장소를 사용할 수 없는 환경에서는 현재 세션에서만 닫는다.
+    }
+
+    setTutorialOpen(false);
+    setTutorialStep(0);
+  }
+
+  function openTutorial() {
+    setSidebarOpen(false);
+    setTutorialStep(0);
+    setTutorialOpen(true);
+  }
+
+  const currentTutorialStep = tutorialSteps[tutorialStep];
+  const TutorialIcon = currentTutorialStep.icon;
+  const isLastTutorialStep = tutorialStep === tutorialSteps.length - 1;
 
   return (
     <main className="min-h-dvh w-full overflow-x-hidden text-slate-900">
@@ -170,6 +269,14 @@ export function AppFrame({
                     <p>표준은 정규분포, 쌍봉형은 두 봉우리 분포, 혼합은 두 분포를 함께 반영합니다.</p>
                     <p>입력한 중간·기말 점수와 친구 표본으로 등수 범위와 등급 가능성을 추정합니다.</p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={openTutorial}
+                    className="mt-3 inline-flex h-9 w-full items-center justify-center gap-2 border border-blue-200 bg-white text-xs font-bold text-blue-900 transition hover:bg-blue-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    튜토리얼 다시 보기
+                  </button>
                 </section>
 
                 <section>
@@ -192,6 +299,118 @@ export function AppFrame({
                 <p className="mt-1 text-sm font-bold text-slate-800">황현준(hwanghj09) · 이현승</p>
               </div>
             </aside>
+          </div>
+        ) : null}
+
+        {tutorialOpen ? (
+          <div className="fixed inset-0 z-[90] flex justify-center bg-white sm:items-center sm:bg-slate-950/45 sm:p-5 sm:backdrop-blur-[2px]">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="tutorial-title"
+              className="flex h-dvh w-full flex-col overflow-hidden bg-[#f8fbff] sm:h-auto sm:max-h-[min(46rem,calc(100dvh-2.5rem))] sm:max-w-md sm:border sm:border-blue-200 sm:shadow-[0_24px_70px_rgba(15,23,42,0.28)]"
+            >
+              <header className="shrink-0 px-5 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 sm:pt-6">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center border-b-2 border-blue-700 text-sm font-bold text-blue-800">
+                      내
+                    </span>
+                    <span className="truncate text-sm font-bold text-blue-950">
+                      내신등급 전망대
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={completeTutorial}
+                    className="min-h-11 shrink-0 px-2 text-sm font-bold text-slate-500 transition active:text-blue-900"
+                  >
+                    건너뛰기
+                  </button>
+                </div>
+
+                <div
+                  className="mt-4 grid grid-cols-3 gap-2"
+                  aria-label={`튜토리얼 ${tutorialStep + 1}/${tutorialSteps.length}단계`}
+                >
+                  {tutorialSteps.map((step, index) => (
+                    <span
+                      key={step.title}
+                      className={[
+                        "h-1.5 transition-colors duration-300",
+                        index <= tutorialStep ? "bg-blue-900" : "bg-blue-100",
+                      ].join(" ")}
+                    />
+                  ))}
+                </div>
+              </header>
+
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-5 text-center sm:px-8 sm:py-8">
+                <div className="relative flex h-36 w-36 items-center justify-center sm:h-40 sm:w-40">
+                  <span className="absolute inset-0 rotate-6 border-2 border-blue-100 bg-blue-50" />
+                  <span className="absolute inset-3 -rotate-3 border border-blue-200 bg-white shadow-[0_16px_38px_rgba(30,64,175,0.12)]" />
+                  <span className="relative flex h-20 w-20 items-center justify-center bg-blue-900 text-white shadow-[0_12px_28px_rgba(30,58,138,0.28)] sm:h-24 sm:w-24">
+                    <TutorialIcon className="h-10 w-10 sm:h-12 sm:w-12" />
+                  </span>
+                </div>
+
+                <p className="mt-8 text-xs font-bold text-blue-700">
+                  STEP {tutorialStep + 1}
+                </p>
+                <h2
+                  id="tutorial-title"
+                  className="mt-2 max-w-sm break-keep text-[1.75rem] font-bold leading-tight tracking-normal text-slate-950 sm:text-3xl"
+                >
+                  {currentTutorialStep.title}
+                </h2>
+                <p className="mt-4 max-w-sm break-keep text-[15px] font-semibold leading-7 text-slate-600">
+                  {currentTutorialStep.description}
+                </p>
+              </div>
+
+              <footer className="shrink-0 border-t border-blue-100 bg-white/95 px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 sm:px-6 sm:pb-6">
+                <div
+                  className={[
+                    "grid gap-2.5",
+                    tutorialStep > 0 ? "grid-cols-[3.5rem_1fr]" : "grid-cols-1",
+                  ].join(" ")}
+                >
+                  {tutorialStep > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setTutorialStep((step) => Math.max(0, step - 1))}
+                      aria-label="이전 단계"
+                      className="flex h-14 items-center justify-center border-2 border-blue-200 bg-white text-blue-900 transition active:bg-blue-50"
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isLastTutorialStep) {
+                        completeTutorial();
+                      } else {
+                        setTutorialStep((step) => step + 1);
+                      }
+                    }}
+                    className="inline-flex h-14 items-center justify-center gap-2 bg-blue-900 px-5 text-base font-bold text-white shadow-[0_10px_24px_rgba(30,58,138,0.24)] transition active:bg-blue-800"
+                  >
+                    {isLastTutorialStep ? (
+                      <>
+                        <Check className="h-5 w-5" />
+                        내 성적 알아보기
+                      </>
+                    ) : (
+                      <>
+                        다음
+                        <ArrowRight className="h-5 w-5" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </footer>
+            </section>
           </div>
         ) : null}
       </div>
