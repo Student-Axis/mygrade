@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -33,6 +33,55 @@ import {
 import { copyPlainText } from "@/lib/clipboard";
 import { buildShareUrl } from "@/lib/grade-share";
 import { useGradeModel } from "@/lib/use-grade-model";
+
+type FriendDraft = {
+  midtermScore: string;
+  finalScore: string;
+};
+
+type FriendDrafts = Record<"midterm" | "final" | "semester", FriendDraft>;
+
+const FRIEND_DRAFT_STORAGE_KEY = "mygrade.friendDrafts.v1";
+
+function createEmptyFriendDrafts(): FriendDrafts {
+  return {
+    midterm: { midtermScore: "", finalScore: "" },
+    final: { midtermScore: "", finalScore: "" },
+    semester: { midtermScore: "", finalScore: "" },
+  };
+}
+
+function readStoredFriendDrafts(): FriendDrafts {
+  const emptyDrafts = createEmptyFriendDrafts();
+
+  try {
+    const storedValue = window.localStorage.getItem(FRIEND_DRAFT_STORAGE_KEY);
+    if (!storedValue) return emptyDrafts;
+
+    const storedDrafts = JSON.parse(storedValue) as Partial<
+      Record<keyof FriendDrafts, Partial<FriendDraft>>
+    >;
+
+    (Object.keys(emptyDrafts) as Array<keyof FriendDrafts>).forEach((target) => {
+      const storedDraft = storedDrafts[target];
+
+      emptyDrafts[target] = {
+        midtermScore:
+          typeof storedDraft?.midtermScore === "string"
+            ? storedDraft.midtermScore
+            : "",
+        finalScore:
+          typeof storedDraft?.finalScore === "string"
+            ? storedDraft.finalScore
+            : "",
+      };
+    });
+  } catch {
+    return emptyDrafts;
+  }
+
+  return emptyDrafts;
+}
 
 function InputSection({
   title,
@@ -130,10 +179,10 @@ export default function InputPage() {
     signInWithGoogle,
     signOutAccount,
   } = useGradeModel();
-  const [friendDraft, setFriendDraft] = useState({
-    midtermScore: "",
-    finalScore: "",
-  });
+  const [friendDrafts, setFriendDrafts] = useState<FriendDrafts>(
+    createEmptyFriendDrafts,
+  );
+  const friendDraft = friendDrafts[input.predictionTarget];
   const [shareCopied, setShareCopied] = useState(false);
   const [highlightedInputId, setHighlightedInputId] = useState<string | null>(null);
   const needsMidtermScore =
@@ -207,12 +256,76 @@ export default function InputPage() {
         : "표본 입력 전",
   };
 
+  useEffect(() => {
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setFriendDrafts(readStoredFriendDrafts());
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (isInitialLoading) {
     return <LoadingSplash />;
   }
 
   function updateFriendDraft(key: keyof typeof friendDraft, value: string) {
-    setFriendDraft((current) => ({ ...current, [key]: value }));
+    setFriendDrafts((current) => {
+      const nextDrafts = {
+        ...current,
+        [input.predictionTarget]: {
+          ...current[input.predictionTarget],
+          [key]: value,
+        },
+      };
+
+      try {
+        window.localStorage.setItem(
+          FRIEND_DRAFT_STORAGE_KEY,
+          JSON.stringify(nextDrafts),
+        );
+      } catch {
+        // 기기 저장 공간을 사용할 수 없어도 점수 입력 자체는 계속 허용한다.
+      }
+
+      return nextDrafts;
+    });
+  }
+
+  function clearFriendDraft(target = input.predictionTarget) {
+    setFriendDrafts((current) => {
+      const nextDrafts = {
+        ...current,
+        [target]: { midtermScore: "", finalScore: "" },
+      };
+
+      try {
+        window.localStorage.setItem(
+          FRIEND_DRAFT_STORAGE_KEY,
+          JSON.stringify(nextDrafts),
+        );
+      } catch {
+        // 기기 저장 공간을 사용할 수 없어도 화면의 임시값은 지운다.
+      }
+
+      return nextDrafts;
+    });
+  }
+
+  function resetAllInput() {
+    resetInput();
+    setFriendDrafts(createEmptyFriendDrafts());
+
+    try {
+      window.localStorage.removeItem(FRIEND_DRAFT_STORAGE_KEY);
+    } catch {
+      // 저장 공간을 사용할 수 없는 환경에서도 초기화는 계속 진행한다.
+    }
   }
 
   function addFriendSample() {
@@ -246,7 +359,7 @@ export default function InputPage() {
         predictionTarget: input.predictionTarget,
       },
     ]);
-    setFriendDraft({ midtermScore: "", finalScore: "" });
+    clearFriendDraft();
   }
 
   function removeFriendSample(indexToRemove: number) {
@@ -350,7 +463,7 @@ export default function InputPage() {
                 로그아웃
               </button>
             )}
-            <SoftButton onClick={resetInput}>
+            <SoftButton onClick={resetAllInput}>
               <RotateCcw className="mr-1.5 h-4 w-4" />
               초기화
             </SoftButton>
@@ -553,6 +666,9 @@ export default function InputPage() {
               </button>
             </div>
           </form>
+          <p className="mt-2 text-xs font-bold leading-5 text-slate-500">
+            입력 중인 친구 점수는 이 기기에 자동으로 임시 저장됩니다.
+          </p>
           <div className="mt-3 min-h-12 rounded-none border border-blue-200 bg-white/70 p-2">
             {sortedFriendSamples.length > 0 ? (
               <div className="grid gap-2">

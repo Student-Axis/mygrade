@@ -1,0 +1,10 @@
+<ko-KR>
+친구 점수를 입력하는 도중 앱을 종료해도 작성 중인 점수가 기기에 자동으로 임시 저장됩니다.
+중간·기말·학기말 예측별 입력값을 각각 복원하며, 초기화하면 임시 저장값도 함께 삭제됩니다.
+앱 번들 크기와 실행 성능을 최적화했습니다.
+</ko-KR>
+<en-US>
+Friend scores in progress are now saved automatically on your device and restored after you reopen the app.
+Drafts are kept separately for midterm, final, and semester predictions, and are cleared when you reset the form.
+The app bundle and runtime performance have been optimized.
+</en-US>
