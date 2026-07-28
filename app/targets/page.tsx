@@ -96,7 +96,7 @@ function AnimatedPercentBar({ value }: { value: number }) {
 }
 
 function statusClass(status: string) {
-  if (status === "충족") {
+  if (status === "매우 높은 확률") {
     return "border-emerald-100 bg-emerald-50 text-emerald-700";
   }
 
@@ -104,7 +104,24 @@ function statusClass(status: string) {
     return "border-rose-100 bg-rose-50 text-rose-700";
   }
 
+  if (status === "중간 확률") {
+    return "border-blue-100 bg-blue-50 text-blue-800";
+  }
+
+  if (status === "조금의 가능성") {
+    return "border-amber-200 bg-amber-50 text-amber-700";
+  }
+
   return "border-amber-200 bg-amber-50 text-amber-700";
+}
+
+function getProbabilityStatus(probability: number, status: string) {
+  if (status === "불가능") return "불가능";
+  if (probability >= 60) return "매우 높은 확률";
+  if (probability >= 40) return "중간 확률";
+  if (probability >= 30) return "조금의 가능성";
+
+  return "낮은 확률";
 }
 
 export default function TargetsPage() {
@@ -306,12 +323,16 @@ export default function TargetsPage() {
                   <th className="px-2 py-2 sm:px-3">범위</th>
                   <th className="px-2 py-2 text-right sm:px-3">중앙 추정 컷</th>
                   <th className="px-2 py-2 text-right sm:px-3">등급 가능성</th>
-                  <th className="px-2 py-2 text-right sm:px-3">중앙값 판정</th>
+                  <th className="px-2 py-2 text-right sm:px-3">가능성 판정</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-blue-100">
                 {analysis.gradeRows.map((row) => {
                   const probability = gradeProbabilityByGrade.get(row.grade) ?? 0;
+                  const probabilityStatus = getProbabilityStatus(
+                    probability,
+                    row.status,
+                  );
 
                   return (
                     <tr key={row.grade} className="text-sm font-bold text-slate-800">
@@ -332,15 +353,17 @@ export default function TargetsPage() {
                         <span
                           className={[
                             "inline-flex h-7 items-center gap-1 rounded-none border px-2 text-[11px] font-bold",
-                            statusClass(row.status),
+                            statusClass(probabilityStatus),
                           ].join(" ")}
                         >
-                          {row.status === "충족" ? (
+                          {probabilityStatus === "매우 높은 확률" ? (
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                          ) : row.status === "불가능" ? (
+                          ) : probabilityStatus === "불가능" ? (
                             <CircleAlert className="h-3.5 w-3.5" />
+                          ) : probabilityStatus === "중간 확률" ? (
+                            <ShieldCheck className="h-3.5 w-3.5" />
                           ) : null}
-                          {row.status}
+                          {probabilityStatus}
                         </span>
                       </td>
                     </tr>
