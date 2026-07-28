@@ -48,6 +48,7 @@ function makeInput(model, friendSamples, myScore = 72, courseStudentCount = 199)
   return {
     subject: "수학",
     gradeScale: "5",
+    predictionTarget: "semester",
     predictionModel: model,
     courseStudentCount,
     myMidtermScore: myScore,
@@ -144,6 +145,112 @@ assert.equal(
   optionalMidtermAverageAnalysis.estimatedFinalAverageFromCumulative50Cutoff,
   null,
 );
+
+const examSamples = [
+  { midtermScore: 52, finalScore: 61 },
+  { midtermScore: 64, finalScore: 70 },
+  { midtermScore: 79, finalScore: 82 },
+];
+const midtermInput = {
+  ...makeInput("normal", examSamples),
+  predictionTarget: "midterm",
+  myFinalScore: "",
+  midtermAverage: "",
+  midtermSd: "",
+};
+const midtermAnalysis = analyzeGradeInput(midtermInput);
+assert.equal(midtermAnalysis.isReady, true);
+assert.equal(midtermAnalysis.predictionTarget, "midterm");
+assert.equal(midtermAnalysis.predictionModel, "inverseNormal");
+assert.equal(midtermAnalysis.myCompositeScore, midtermInput.myMidtermScore);
+assert.deepEqual(
+  midtermAnalysis.sampleScores,
+  examSamples.map((sample) => sample.midtermScore),
+);
+assert.equal(
+  midtermAnalysis.estimatedFinalAverageFromCumulative50Cutoff,
+  null,
+);
+
+const finalInput = {
+  ...makeInput("hybrid", examSamples),
+  predictionTarget: "final",
+  myMidtermScore: "",
+  midtermAverage: "",
+  midtermSd: "",
+};
+const finalAnalysis = analyzeGradeInput(finalInput);
+assert.equal(finalAnalysis.isReady, true);
+assert.equal(finalAnalysis.predictionTarget, "final");
+assert.equal(finalAnalysis.predictionModel, "inverseNormal");
+assert.equal(finalAnalysis.myCompositeScore, finalInput.myFinalScore);
+assert.deepEqual(
+  finalAnalysis.sampleScores,
+  examSamples.map((sample) => sample.finalScore),
+);
+assert.equal(
+  finalAnalysis.estimatedFinalAverageFromCumulative50Cutoff,
+  null,
+);
+
+const lowerMidtermAnalysis = analyzeGradeInput({
+  ...midtermInput,
+  myMidtermScore: 45,
+});
+const higherMidtermAnalysis = analyzeGradeInput({
+  ...midtermInput,
+  myMidtermScore: 85,
+});
+assert.ok(
+  higherMidtermAnalysis.rank <= lowerMidtermAnalysis.rank,
+  "a higher midterm score must not produce a worse rank",
+);
+
+const lowerFinalAnalysis = analyzeGradeInput({
+  ...finalInput,
+  myFinalScore: 45,
+});
+const higherFinalAnalysis = analyzeGradeInput({
+  ...finalInput,
+  myFinalScore: 85,
+});
+assert.ok(
+  higherFinalAnalysis.rank <= lowerFinalAnalysis.rank,
+  "a higher final score must not produce a worse rank",
+);
+
+const scopedSamples = [
+  {
+    midtermScore: 61,
+    finalScore: 61,
+    predictionTarget: "midterm",
+  },
+  {
+    midtermScore: 88,
+    finalScore: 88,
+    predictionTarget: "final",
+  },
+  {
+    midtermScore: 73,
+    finalScore: 76,
+    predictionTarget: "semester",
+  },
+];
+const scopedMidtermAnalysis = analyzeGradeInput({
+  ...midtermInput,
+  friendSamples: scopedSamples,
+});
+assert.deepEqual(scopedMidtermAnalysis.sampleScores, [61, 73]);
+const scopedFinalAnalysis = analyzeGradeInput({
+  ...finalInput,
+  friendSamples: scopedSamples,
+});
+assert.deepEqual(scopedFinalAnalysis.sampleScores, [88, 76]);
+const scopedSemesterAnalysis = analyzeGradeInput({
+  ...makeInput("inverseNormal", scopedSamples),
+  predictionTarget: "semester",
+});
+assert.deepEqual(scopedSemesterAnalysis.sampleScores, [74.5]);
 
 approximatelyEqual(mean([1, 2, 3]), 2);
 approximatelyEqual(sampleStandardDeviation([1, 2, 3]), 1);

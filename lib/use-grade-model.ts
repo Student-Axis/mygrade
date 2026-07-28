@@ -7,6 +7,7 @@ import {
   analyzeGradeInput,
   DEFAULT_GRADE_INPUT,
   normalizePredictionModel,
+  normalizePredictionTarget,
   type GradeInput,
 } from "./grade-analysis";
 import { decodeSharedGradeInput } from "./grade-share";
@@ -44,7 +45,11 @@ function toGradeInput(value: Partial<GradeInput> | null | undefined): GradeInput
     ...DEFAULT_GRADE_INPUT,
     ...input,
     gradeScale: "5",
-    predictionModel: normalizePredictionModel(input.predictionModel),
+    predictionTarget: normalizePredictionTarget(input.predictionTarget),
+    predictionModel:
+      normalizePredictionTarget(input.predictionTarget) === "semester"
+        ? normalizePredictionModel(input.predictionModel)
+        : "inverseNormal",
     courseStudentCount:
       input.courseStudentCount ??
       (input as StoredGradeInput).totalStudents ??
@@ -61,6 +66,7 @@ function getInputFingerprint(input: GradeInput) {
   return JSON.stringify({
     subject: input.subject,
     gradeScale: "5",
+    predictionTarget: normalizePredictionTarget(input.predictionTarget),
     predictionModel: normalizePredictionModel(input.predictionModel),
     courseStudentCount: input.courseStudentCount,
     myMidtermScore: input.myMidtermScore,
@@ -70,6 +76,7 @@ function getInputFingerprint(input: GradeInput) {
     friendSamples: input.friendSamples.map((sample) => ({
       midtermScore: sample.midtermScore,
       finalScore: sample.finalScore,
+      predictionTarget: sample.predictionTarget,
     })),
   });
 }
@@ -166,6 +173,7 @@ export function useGradeModel() {
             ...inputRef.current,
             subject: sharedInput.subject,
             gradeScale: sharedInput.gradeScale,
+            predictionTarget: sharedInput.predictionTarget,
             predictionModel: sharedInput.predictionModel,
             courseStudentCount: sharedInput.courseStudentCount,
             midtermAverage: sharedInput.midtermAverage,
@@ -218,18 +226,18 @@ export function useGradeModel() {
               setAuthReady(true);
               if (!firebaseUser) setInitialDataReady(true);
             },
-            (error) => {
+            () => {
               setSyncStatus("error");
-              setSyncMessage(error.message);
+              setSyncMessage("Google 로그인 상태를 확인하지 못했습니다.");
               setAuthReady(true);
               setInitialDataReady(true);
             },
           );
         })
-        .catch((error: unknown) => {
+        .catch(() => {
           if (cancelled) return;
           setSyncStatus("error");
-          setSyncMessage(error instanceof Error ? error.message : "Firebase Auth 연결 실패");
+          setSyncMessage("Google 로그인에 연결하지 못했습니다.");
           setAuthReady(true);
           setInitialDataReady(true);
         });
@@ -342,17 +350,17 @@ export function useGradeModel() {
             setSyncStatus("saved");
             setSyncMessage("문서함 동기화됨");
           },
-          (error) => {
+          () => {
             setSyncStatus("error");
-            setSyncMessage(error.message);
+            setSyncMessage("내신 문서함을 불러오지 못했습니다.");
             setInitialDataReady(true);
           },
         );
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (cancelled) return;
         setSyncStatus("error");
-        setSyncMessage(error instanceof Error ? error.message : "Firestore 연결 실패");
+        setSyncMessage("내신 문서함에 연결하지 못했습니다.");
         setInitialDataReady(true);
       });
 
@@ -420,19 +428,19 @@ export function useGradeModel() {
             setSyncMessage("저장됨");
             setInitialDataReady(true);
           },
-          (error) => {
+          () => {
             loadedDocumentRef.current = true;
             setSyncStatus("error");
-            setSyncMessage(error.message);
+            setSyncMessage("선택한 내신 문서를 열지 못했습니다.");
             setInitialDataReady(true);
           },
         );
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (cancelled) return;
         loadedDocumentRef.current = true;
         setSyncStatus("error");
-        setSyncMessage(error instanceof Error ? error.message : "Firestore 문서 열기 실패");
+        setSyncMessage("선택한 내신 문서를 열지 못했습니다.");
         setInitialDataReady(true);
       });
 
@@ -482,9 +490,9 @@ export function useGradeModel() {
         }
         setSyncStatus("saved");
         setSyncMessage("저장됨");
-      } catch (error) {
+      } catch {
         setSyncStatus("error");
-        setSyncMessage(error instanceof Error ? error.message : "Firestore 저장 실패");
+        setSyncMessage("내신 문서를 저장하지 못했습니다.");
       }
     }, 650);
 
@@ -500,6 +508,12 @@ export function useGradeModel() {
         [key]: value,
         gradeScale: "5",
       };
+      const normalizedTarget = normalizePredictionTarget(nextInput.predictionTarget);
+
+      nextInput.predictionTarget = normalizedTarget;
+      if (normalizedTarget !== "semester") {
+        nextInput.predictionModel = "inverseNormal";
+      }
 
       inputRef.current = nextInput;
       localDraftFingerprintRef.current = getInputFingerprint(nextInput);
@@ -523,9 +537,9 @@ export function useGradeModel() {
       setSyncStatus("loading");
       setSyncMessage("Google 로그인 중");
       await authModule.signInWithPopup(auth, googleProvider);
-    } catch (error) {
+    } catch {
       setSyncStatus("error");
-      setSyncMessage(error instanceof Error ? error.message : "Google 로그인 실패");
+      setSyncMessage("Google 로그인에 실패했습니다.");
     }
   }
 
@@ -534,9 +548,9 @@ export function useGradeModel() {
       const { auth, authModule } = await getFirebaseClient();
 
       await authModule.signOut(auth);
-    } catch (error) {
+    } catch {
       setSyncStatus("error");
-      setSyncMessage(error instanceof Error ? error.message : "로그아웃 실패");
+      setSyncMessage("로그아웃에 실패했습니다.");
     }
 
     setUser(null);
@@ -570,9 +584,9 @@ export function useGradeModel() {
       setActiveDocumentId(createdDocument.id);
       setInput(DEFAULT_GRADE_INPUT);
       window.localStorage.setItem(getActiveDocumentStorageKey(user.uid), createdDocument.id);
-    } catch (error) {
+    } catch {
       setSyncStatus("error");
-      setSyncMessage(error instanceof Error ? error.message : "Firestore 문서 생성 실패");
+      setSyncMessage("새 내신 문서를 만들지 못했습니다.");
     }
   }
 
@@ -604,9 +618,9 @@ export function useGradeModel() {
           window.localStorage.removeItem(getActiveDocumentStorageKey(user.uid));
         }
       }
-    } catch (error) {
+    } catch {
       setSyncStatus("error");
-      setSyncMessage(error instanceof Error ? error.message : "Firestore 문서 삭제 실패");
+      setSyncMessage("내신 문서를 삭제하지 못했습니다.");
     }
   }
 
@@ -640,9 +654,9 @@ export function useGradeModel() {
           };
         }),
       );
-    } catch (error) {
+    } catch {
       setSyncStatus("error");
-      setSyncMessage(error instanceof Error ? error.message : "Firestore 새로고침 실패");
+      setSyncMessage("내신 문서함을 새로고침하지 못했습니다.");
     }
   }
 

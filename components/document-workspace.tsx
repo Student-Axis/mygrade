@@ -47,7 +47,7 @@ export function DocumentWorkspace({
       <section className="rounded-none border border-blue-200/80 bg-white/90 p-4 shadow-[0_8px_22px_rgba(30,64,175,0.06)]">
         <div className="flex items-center gap-2 text-sm font-bold text-blue-900">
           <Cloud className="h-4 w-4" />
-          Firestore 문서함
+          내신 문서함
         </div>
         <p className="mt-2 text-xs font-semibold text-slate-500">
           오른쪽 위에서 Google 로그인 후 문서를 저장할 수 있습니다.
@@ -68,7 +68,7 @@ export function DocumentWorkspace({
             <p className="mt-0.5 truncate text-xs font-bold text-slate-500">{user.email}</p>
           ) : null}
           <p className={`mt-1 text-xs font-bold ${statusClass}`}>
-            {syncMessage || "Firestore 대기 중"}
+            {syncMessage || "내신 문서함 준비됨"}
           </p>
         </div>
         <div className="flex shrink-0 gap-1">

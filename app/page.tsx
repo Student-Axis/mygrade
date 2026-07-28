@@ -18,6 +18,7 @@ import { LoadingSplash } from "@/components/loading-splash";
 import {
   NumberField,
   PredictionModelSwitch,
+  PredictionTargetSwitch,
   PrimaryLink,
   SoftButton,
   StatTile,
@@ -26,6 +27,7 @@ import {
 import {
   clamp,
   getPredictionModelLabel,
+  getPredictionTargetLabel,
   round,
 } from "@/lib/grade-analysis";
 import { copyPlainText } from "@/lib/clipboard";
@@ -134,33 +136,43 @@ export default function InputPage() {
   });
   const [shareCopied, setShareCopied] = useState(false);
   const [highlightedInputId, setHighlightedInputId] = useState<string | null>(null);
-  const usesStandardStats = input.predictionModel !== "inverseNormal";
+  const needsMidtermScore =
+    input.predictionTarget === "midterm" || input.predictionTarget === "semester";
+  const needsFinalScore =
+    input.predictionTarget === "final" || input.predictionTarget === "semester";
+  const usesStandardStats =
+    input.predictionTarget === "semester" &&
+    input.predictionModel !== "inverseNormal";
+  const activeFriendSamples = input.friendSamples
+    .map((sample, index) => ({ sample, index }))
+    .filter(
+      ({ sample }) =>
+        !sample.predictionTarget ||
+        sample.predictionTarget === "semester" ||
+        sample.predictionTarget === input.predictionTarget,
+    );
   const requiredSteps = [
     {
       label: "과목",
       done: input.subject.trim() !== "" && typeof input.courseStudentCount === "number",
     },
     {
-      label: "중간",
+      label: "점수",
       done:
-        typeof input.myMidtermScore === "number" &&
+        (!needsMidtermScore || typeof input.myMidtermScore === "number") &&
+        (!needsFinalScore || typeof input.myFinalScore === "number") &&
         (!usesStandardStats ||
           (typeof input.midtermAverage === "number" &&
             typeof input.midtermSd === "number")),
     },
     {
       label: "표본",
-      done: input.friendSamples.length > 0,
-    },
-    {
-      label: "기말",
-      done: typeof input.myFinalScore === "number",
+      done: activeFriendSamples.length > 0,
     },
   ];
   const completedStepCount = requiredSteps.filter((step) => step.done).length;
   const progressPercent = (completedStepCount / requiredSteps.length) * 100;
-  const sortedFriendSamples = input.friendSamples
-    .map((sample, index) => ({ sample, index }))
+  const sortedFriendSamples = activeFriendSamples
     .sort(
       (a, b) => {
         const scoreGap =
@@ -176,13 +188,22 @@ export default function InputPage() {
       input.subject.trim() === ""
         ? "과목 선택 전"
         : `${input.subject}${typeof input.courseStudentCount === "number" ? ` · ${input.courseStudentCount}명` : ""}`,
-    midterm:
-      typeof input.myMidtermScore === "number"
-        ? `${input.myMidtermScore}점 입력됨`
-        : "내 중간고사 입력 전",
+    score:
+      input.predictionTarget === "midterm"
+        ? typeof input.myMidtermScore === "number"
+          ? `중간 ${input.myMidtermScore}점 입력됨`
+          : "내 중간고사 입력 전"
+        : input.predictionTarget === "final"
+          ? typeof input.myFinalScore === "number"
+            ? `기말 ${input.myFinalScore}점 입력됨`
+            : "내 기말고사 입력 전"
+          : typeof input.myMidtermScore === "number" &&
+              typeof input.myFinalScore === "number"
+            ? `중간 ${input.myMidtermScore}점 · 기말 ${input.myFinalScore}점`
+            : "중간·기말 점수 입력 전",
     samples:
-      input.friendSamples.length > 0
-        ? `${input.friendSamples.length}명 추가됨`
+      activeFriendSamples.length > 0
+        ? `${activeFriendSamples.length}명 추가됨`
         : "표본 입력 전",
   };
 
@@ -195,15 +216,21 @@ export default function InputPage() {
   }
 
   function addFriendSample() {
+    const needsFriendMidterm = input.predictionTarget !== "final";
+    const needsFriendFinal = input.predictionTarget !== "midterm";
     if (
-      friendDraft.midtermScore.trim() === "" ||
-      friendDraft.finalScore.trim() === ""
+      (needsFriendMidterm && friendDraft.midtermScore.trim() === "") ||
+      (needsFriendFinal && friendDraft.finalScore.trim() === "")
     ) {
       return;
     }
 
-    const midtermScore = Number(friendDraft.midtermScore);
-    const finalScore = Number(friendDraft.finalScore);
+    const midtermScore = needsFriendMidterm
+      ? Number(friendDraft.midtermScore)
+      : Number(friendDraft.finalScore);
+    const finalScore = needsFriendFinal
+      ? Number(friendDraft.finalScore)
+      : Number(friendDraft.midtermScore);
     if (
       !Number.isFinite(midtermScore) ||
       !Number.isFinite(finalScore)
@@ -216,6 +243,7 @@ export default function InputPage() {
       {
         midtermScore: clamp(midtermScore, 0, 100),
         finalScore: clamp(finalScore, 0, 100),
+        predictionTarget: input.predictionTarget,
       },
     ]);
     setFriendDraft({ midtermScore: "", finalScore: "" });
@@ -248,7 +276,10 @@ export default function InputPage() {
       "내 중간 점수": "my-midterm-score",
       "중간 평균": "midterm-average",
       "중간 표준편차": "midterm-sd",
-      "친구 추적 표본": "friend-midterm-score",
+      "친구 추적 표본":
+        input.predictionTarget === "final"
+          ? "friend-final-score"
+          : "friend-midterm-score",
       "내 기말 점수": "my-final-score",
     };
     const targetId = targetByMissingField[analysis.missingFields[0] ?? ""] ?? "subject-select";
@@ -335,6 +366,10 @@ export default function InputPage() {
 
         <InputSection id="section-subject" title="과목" status={sectionStatus.subject}>
           <div className="grid gap-3 sm:grid-cols-2">
+            <PredictionTargetSwitch
+              value={input.predictionTarget}
+              onChange={(value) => updateInput("predictionTarget", value)}
+            />
             <SubjectSelect
               id="subject-select"
               className={highlightedInputId === "subject-select" ? "ring-2 ring-rose-400" : ""}
@@ -346,6 +381,7 @@ export default function InputPage() {
               <PredictionModelSwitch
                 value={input.predictionModel}
                 onChange={(value) => updateInput("predictionModel", value)}
+                locked={input.predictionTarget !== "semester"}
               />
             </div>
             <NumberField
@@ -368,38 +404,48 @@ export default function InputPage() {
           </button>
         </InputSection>
 
-        <InputSection id="section-midterm" title="내 시험 점수" status={sectionStatus.midterm}>
+        <InputSection
+          id="section-midterm"
+          title={`${getPredictionTargetLabel(input.predictionTarget)} 예측 점수`}
+          status={sectionStatus.score}
+        >
           <div className="grid grid-cols-2 gap-3">
-            <NumberField
-              id="my-midterm-score"
-              className={highlightedInputId === "my-midterm-score" ? "ring-2 ring-rose-400" : ""}
-              label="내 중간 점수"
-              value={input.myMidtermScore}
-              min={0}
-              max={100}
-              onChange={(value) => updateInput("myMidtermScore", value)}
-            />
-            <NumberField
-              id="my-final-score"
-              className={highlightedInputId === "my-final-score" ? "ring-2 ring-rose-400" : ""}
-              label="내 기말 점수"
-              value={input.myFinalScore}
-              min={0}
-              max={100}
-              onChange={(value) =>
-                updateInput("myFinalScore", value === "" ? "" : clamp(value, 0, 100))
-              }
-            />
-            <NumberField
-              id="midterm-average"
-              className={highlightedInputId === "midterm-average" ? "ring-2 ring-rose-400" : ""}
-              label={usesStandardStats ? "중간 평균" : "중간 평균 (선택)"}
-              value={input.midtermAverage}
-              min={0}
-              max={100}
-              onChange={(value) => updateInput("midtermAverage", value)}
-            />
-            {usesStandardStats ? (
+            {needsMidtermScore ? (
+              <NumberField
+                id="my-midterm-score"
+                className={highlightedInputId === "my-midterm-score" ? "ring-2 ring-rose-400" : ""}
+                label="내 중간 점수"
+                value={input.myMidtermScore}
+                min={0}
+                max={100}
+                onChange={(value) => updateInput("myMidtermScore", value)}
+              />
+            ) : null}
+            {needsFinalScore ? (
+              <NumberField
+                id="my-final-score"
+                className={highlightedInputId === "my-final-score" ? "ring-2 ring-rose-400" : ""}
+                label="내 기말 점수"
+                value={input.myFinalScore}
+                min={0}
+                max={100}
+                onChange={(value) =>
+                  updateInput("myFinalScore", value === "" ? "" : clamp(value, 0, 100))
+                }
+              />
+            ) : null}
+            {input.predictionTarget === "semester" ? (
+              <NumberField
+                id="midterm-average"
+                className={highlightedInputId === "midterm-average" ? "ring-2 ring-rose-400" : ""}
+                label={usesStandardStats ? "중간 평균" : "중간 평균 (선택)"}
+                value={input.midtermAverage}
+                min={0}
+                max={100}
+                onChange={(value) => updateInput("midtermAverage", value)}
+              />
+            ) : null}
+            {input.predictionTarget === "semester" && usesStandardStats ? (
                 <NumberField
                   id="midterm-sd"
                   className={highlightedInputId === "midterm-sd" ? "ring-2 ring-rose-400" : ""}
@@ -412,9 +458,20 @@ export default function InputPage() {
                 />
             ) : null}
           </div>
+          <p className="mt-3 text-xs font-bold leading-5 text-slate-500">
+            {input.predictionTarget === "midterm"
+              ? "중간고사 예측에는 내 중간 점수만 사용합니다."
+              : input.predictionTarget === "final"
+                ? "기말고사 예측에는 내 기말 점수만 사용합니다."
+                : "학기말 예측은 중간·기말 점수를 같은 비율로 합산합니다."}
+          </p>
         </InputSection>
 
-        <InputSection id="section-samples" title="친구 추적 표본" status={sectionStatus.samples}>
+        <InputSection
+          id="section-samples"
+          title={`${getPredictionTargetLabel(input.predictionTarget)} 친구 표본`}
+          status={sectionStatus.samples}
+        >
           <div className="mb-4 flex items-start justify-between gap-3">
             <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-none bg-white/70 px-2.5 text-sm font-bold text-blue-900">
               <Users className="h-4 w-4" />
@@ -431,49 +488,65 @@ export default function InputPage() {
             <div
               className={[
                 "grid items-end gap-2",
-                "grid-cols-2 sm:grid-cols-[1fr_1fr_auto]",
+                input.predictionTarget === "semester"
+                  ? "grid-cols-2 sm:grid-cols-[1fr_1fr_auto]"
+                  : "grid-cols-[minmax(0,1fr)_auto]",
               ].join(" ")}
             >
-              <label className="grid min-w-0 gap-2">
-                <span className="text-sm font-bold text-slate-700">친구 중간</span>
-                <input
-                  id="friend-midterm-score"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  value={friendDraft.midtermScore}
-                  onChange={(event) =>
-                    updateFriendDraft("midtermScore", event.target.value)
-                  }
-                  placeholder="점수"
-                  className={[
-                    "h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white",
-                    highlightedInputId === "friend-midterm-score" ? "ring-2 ring-rose-400" : "",
-                  ].join(" ")}
-                />
-              </label>
-              <label className="grid min-w-0 gap-2">
-                <span className="text-sm font-bold text-slate-700">친구 기말</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  value={friendDraft.finalScore}
-                  onChange={(event) =>
-                    updateFriendDraft("finalScore", event.target.value)
-                  }
-                  placeholder="점수"
-                  className="h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white"
-                />
-              </label>
+              {input.predictionTarget !== "final" ? (
+                <label className="grid min-w-0 gap-2">
+                  <span className="text-sm font-bold text-slate-700">
+                    친구 중간 점수
+                  </span>
+                  <input
+                    id="friend-midterm-score"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    value={friendDraft.midtermScore}
+                    onChange={(event) =>
+                      updateFriendDraft("midtermScore", event.target.value)
+                    }
+                    placeholder="점수"
+                    className={[
+                      "h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white",
+                      highlightedInputId === "friend-midterm-score" ? "ring-2 ring-rose-400" : "",
+                    ].join(" ")}
+                  />
+                </label>
+              ) : null}
+              {input.predictionTarget !== "midterm" ? (
+                <label className="grid min-w-0 gap-2">
+                  <span className="text-sm font-bold text-slate-700">
+                    친구 기말 점수
+                  </span>
+                  <input
+                    id="friend-final-score"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    value={friendDraft.finalScore}
+                    onChange={(event) =>
+                      updateFriendDraft("finalScore", event.target.value)
+                    }
+                    placeholder="점수"
+                    className={[
+                      "h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white",
+                      highlightedInputId === "friend-final-score" ? "ring-2 ring-rose-400" : "",
+                    ].join(" ")}
+                  />
+                </label>
+              ) : null}
               <button
                 type="submit"
                 aria-label="친구 표본 추가"
                 className={[
                   "flex h-12 shrink-0 items-center justify-center rounded-none bg-blue-900 text-white shadow-sm transition hover:bg-blue-800",
-                  "col-span-2 w-full sm:col-span-1 sm:w-12",
+                  input.predictionTarget === "semester"
+                    ? "col-span-2 w-full sm:col-span-1 sm:w-12"
+                    : "w-12",
                 ].join(" ")}
               >
                 <Plus className="h-5 w-5" />
@@ -481,7 +554,7 @@ export default function InputPage() {
             </div>
           </form>
           <div className="mt-3 min-h-12 rounded-none border border-blue-200 bg-white/70 p-2">
-            {input.friendSamples.length > 0 ? (
+            {sortedFriendSamples.length > 0 ? (
               <div className="grid gap-2">
                 {sortedFriendSamples.map(({ sample, index }) => (
                   <div
@@ -490,12 +563,18 @@ export default function InputPage() {
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-slate-950">
-                        중간 {sample.midtermScore}점 -&gt; 기말 {sample.finalScore}점
+                        {input.predictionTarget === "midterm"
+                          ? `중간 ${sample.midtermScore}점`
+                          : input.predictionTarget === "final"
+                            ? `기말 ${sample.finalScore}점`
+                            : `중간 ${sample.midtermScore}점 → 기말 ${sample.finalScore}점`}
                       </p>
-                      <p className="mt-0.5 text-xs font-bold text-slate-500">
-                        변화 {sample.finalScore - sample.midtermScore >= 0 ? "+" : ""}
-                        {round(sample.finalScore - sample.midtermScore, 1)}점
-                      </p>
+                      {input.predictionTarget === "semester" ? (
+                        <p className="mt-0.5 text-xs font-bold text-slate-500">
+                          변화 {sample.finalScore - sample.midtermScore >= 0 ? "+" : ""}
+                          {round(sample.finalScore - sample.midtermScore, 1)}점
+                        </p>
+                      ) : null}
                     </div>
                     <button
                       type="button"
@@ -515,7 +594,16 @@ export default function InputPage() {
             )}
           </div>
           <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
-            {analysis.estimatedFinalAverageFromCumulative50Cutoff !== null ? (
+            {input.predictionTarget !== "semester" ? (
+              <StatTile
+                label={`${getPredictionTargetLabel(input.predictionTarget)} 평균 추정`}
+                value={
+                  analysis.sampleSize > 0
+                    ? `${round(analysis.sampleMean, 1)}점`
+                    : "-"
+                }
+              />
+            ) : analysis.estimatedFinalAverageFromCumulative50Cutoff !== null ? (
               <StatTile
                 label="기말 평균 추정"
                 value={`${round(

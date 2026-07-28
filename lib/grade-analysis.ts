@@ -4,14 +4,17 @@ export type FriendSample = {
   midtermScore: number;
   finalScore: number;
   midtermRank?: number;
+  predictionTarget?: PredictionTarget;
 };
 
 export type GradeScale = "5";
 export type PredictionModel = "normal" | "inverseNormal" | "hybrid";
+export type PredictionTarget = "midterm" | "final" | "semester";
 
 export type GradeInput = {
   subject: string;
   gradeScale: GradeScale;
+  predictionTarget: PredictionTarget;
   predictionModel: PredictionModel;
   courseStudentCount: NumericInput;
   myMidtermScore: NumericInput;
@@ -58,6 +61,7 @@ export type GradeAnalysis = {
   isReady: boolean;
   missingFields: string[];
   gradeScale: GradeScale;
+  predictionTarget: PredictionTarget;
   predictionModel: PredictionModel;
   sampleScores: number[];
   sampleSize: number;
@@ -115,6 +119,7 @@ type PercentileAnchor = {
 export const DEFAULT_GRADE_INPUT: GradeInput = {
   subject: "",
   gradeScale: "5",
+  predictionTarget: "semester",
   predictionModel: "inverseNormal",
   courseStudentCount: "",
   myMidtermScore: "",
@@ -188,6 +193,21 @@ export function normalizePredictionModel(value: unknown): PredictionModel {
   if (value === "rankBayesian") return "hybrid";
 
   return DEFAULT_GRADE_INPUT.predictionModel;
+}
+
+export function normalizePredictionTarget(value: unknown): PredictionTarget {
+  if (value === "midterm" || value === "final" || value === "semester") {
+    return value;
+  }
+
+  return DEFAULT_GRADE_INPUT.predictionTarget;
+}
+
+export function getPredictionTargetLabel(target: PredictionTarget) {
+  if (target === "midterm") return "중간고사";
+  if (target === "final") return "기말고사";
+
+  return "학기말";
 }
 
 function getRoundedGradeBands(
@@ -305,16 +325,23 @@ function sanitizeScores(scores: number[]) {
     .map((value) => clamp(value, 0, 100));
 }
 
-function sanitizeFriendSamples(samples: FriendSample[]) {
+function sanitizeFriendSamples(
+  samples: FriendSample[],
+  predictionTarget: PredictionTarget,
+) {
   return samples
     .filter(
       (sample) =>
         Number.isFinite(sample.midtermScore) &&
-        Number.isFinite(sample.finalScore),
+        Number.isFinite(sample.finalScore) &&
+        (!sample.predictionTarget ||
+          sample.predictionTarget === "semester" ||
+          sample.predictionTarget === predictionTarget),
     )
     .map((sample) => ({
       midtermScore: clamp(sample.midtermScore, 0, 100),
       finalScore: clamp(sample.finalScore, 0, 100),
+      predictionTarget: sample.predictionTarget,
     }));
 }
 
@@ -657,12 +684,12 @@ function applyUniformDensityFloor(
 }
 
 function buildPercentileCurve({
-  friendSamples,
+  sampleScores,
   compositeAverage,
   compositeSd,
   predictionModel,
 }: {
-  friendSamples: FriendSample[];
+  sampleScores: number[];
   compositeAverage: number;
   compositeSd: number;
   predictionModel: PredictionModel;
@@ -673,14 +700,12 @@ function buildPercentileCurve({
   const sampleAnchors: PercentileAnchor[] = [
     { score: compositeAverage, percentile: 50, weight: 2.25 },
   ];
-  const sampleCompositeScores = friendSamples
-    .map((sample) => (sample.midtermScore + sample.finalScore) / 2)
+  const sortedSampleScores = sampleScores
     .filter(Number.isFinite)
     .sort((a, b) => a - b);
 
-  friendSamples.forEach((sample) => {
-    const score = (sample.midtermScore + sample.finalScore) / 2;
-    const percentile = getEmpiricalSamplePercentile(score, sampleCompositeScores);
+  sortedSampleScores.forEach((score) => {
+    const percentile = getEmpiricalSamplePercentile(score, sortedSampleScores);
 
     sampleAnchors.push({
       score,
@@ -910,27 +935,23 @@ function getMostLikelyGrade(probabilities: GradeProbability[]) {
   );
 }
 
-function countObservedHigherSamples(samples: FriendSample[], myCompositeScore: number) {
+function countObservedHigherSamples(sampleScores: number[], myCompositeScore: number) {
   // 친구 표본은 실제로 관측된 학생들이다.
   // 분위수 모델이 내 등수를 너무 좋게 추정해도, 표본 안에 나보다 합산점수가 높은 학생이 있으면
   // 내 등수는 최소 "그 학생 수 + 1"로 내려가야 한다. 이는 통계 추정보다 강한 관측 하한이다.
-  return samples.filter((sample) => {
-    const friendCompositeScore = (sample.midtermScore + sample.finalScore) / 2;
-
-    return friendCompositeScore > myCompositeScore;
-  }).length;
+  return sampleScores.filter((score) => score > myCompositeScore).length;
 }
 
 function getOneLineLowScoreVisualWeight(
-  samples: FriendSample[],
+  sampleScores: number[],
   bayesianPriorWeight: number,
 ) {
-  if (samples.length === 0) return 0;
+  if (sampleScores.length === 0) return 0;
 
-  const lowScoreSampleCount = samples.filter(
-    (sample) => sample.finalScore >= 15 && sample.finalScore < 35,
+  const lowScoreSampleCount = sampleScores.filter(
+    (score) => score >= 15 && score < 35,
   ).length;
-  const lowScoreRatio = lowScoreSampleCount / samples.length;
+  const lowScoreRatio = lowScoreSampleCount / sampleScores.length;
 
   return clamp(
     0.15 + bayesianPriorWeight * 0.4 + lowScoreRatio * 0.35,
@@ -1036,8 +1057,13 @@ function estimateFinalDistributionFromFriends(
 
 export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const gradeScale = input.gradeScale;
-  const predictionModel = normalizePredictionModel(input.predictionModel);
-  const usesStandardStats = predictionModel !== "inverseNormal";
+  const predictionTarget = normalizePredictionTarget(input.predictionTarget);
+  const predictionModel =
+    predictionTarget === "semester"
+      ? normalizePredictionModel(input.predictionModel)
+      : "inverseNormal";
+  const usesStandardStats =
+    predictionTarget === "semester" && predictionModel !== "inverseNormal";
   const gradeBoundaries = getGradeBoundaries(gradeScale);
   // 학생 수는 이산 등수의 분모이므로 공유 링크 등에서 소수가 들어와도 정수로 정규화한다.
   const courseStudentCount = Math.max(
@@ -1045,8 +1071,10 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     1,
   );
   const gradeBands = getRoundedGradeBands(gradeBoundaries, courseStudentCount);
-  const friendSamples = sanitizeFriendSamples(input.friendSamples);
-  const sampleScores = sanitizeScores(friendSamples.map((sample) => sample.finalScore));
+  const friendSamples = sanitizeFriendSamples(
+    input.friendSamples,
+    predictionTarget,
+  );
   const sampleSize = friendSamples.length;
   const midtermAverageInput = toNumberOrNull(input.midtermAverage);
   const midtermSdInput = toNumberOrNull(input.midtermSd);
@@ -1059,14 +1087,22 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     sampleMidtermScores.length >= 2
       ? Math.max(sampleStandardDeviation(sampleMidtermScores), 6)
       : 15;
+  const needsMidtermScore =
+    predictionTarget === "midterm" || predictionTarget === "semester";
+  const needsFinalScore =
+    predictionTarget === "final" || predictionTarget === "semester";
   const missingFields = [
     input.subject.trim() ? "" : "과목",
     toNumberOrNull(input.courseStudentCount) === null ? "수강자 수" : "",
-    toNumberOrNull(input.myMidtermScore) === null ? "내 중간 점수" : "",
+    needsMidtermScore && toNumberOrNull(input.myMidtermScore) === null
+      ? "내 중간 점수"
+      : "",
     usesStandardStats && midtermAverageInput === null ? "중간 평균" : "",
     usesStandardStats && midtermSdInput === null ? "중간 표준편차" : "",
     sampleSize === 0 ? "친구 추적 표본" : "",
-    toNumberOrNull(input.myFinalScore) === null ? "내 기말 점수" : "",
+    needsFinalScore && toNumberOrNull(input.myFinalScore) === null
+      ? "내 기말 점수"
+      : "",
   ].filter(Boolean);
   const isReady = missingFields.length === 0;
   const myMidtermScore = clamp(fallbackNumber(input.myMidtermScore, 0), 0, 100);
@@ -1098,12 +1134,6 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const estimatedFinalAverage = finalDistribution.average;
   const estimatedFinalSd = finalDistribution.sd;
   const estimatedDifficultyShift = estimatedFinalAverage - midtermAverage;
-  const se = standardError(estimatedFinalSd, Math.max(sampleSize, 1));
-
-  // iid 무작위 표본·정규 근사라는 조건부에서의 기말 평균 95% 반폭이다.
-  // 친구 표본이 편향되어 있으면 이 값은 엄밀한 신뢰구간 보장은 아니다.
-  const confidenceSpreadMultiplier = 1.96;
-  const confidence95Score = confidenceSpreadMultiplier * se;
 
   // 중간과 기말 반영비가 같다고 가정해 S=(M+F)/2로 계산한다.
   // Var(S)={Var(M)+Var(F)+2Cov(M,F)}/4 이다. 친구의 짝지어진 점수에서 얻은
@@ -1118,16 +1148,59 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     0,
   );
   const compositeSd = Math.sqrt(compositeVariance);
-  const myCompositeScore = (myMidtermScore + myFinalScore) / 2;
+  const semesterCompositeScore = (myMidtermScore + myFinalScore) / 2;
+  const semesterSampleScores = friendSamples.map(
+    (sample) => (sample.midtermScore + sample.finalScore) / 2,
+  );
+  const midtermDistribution: FinalDistributionEstimate = {
+    average: derivedMidtermAverage,
+    sd: derivedMidtermSd,
+    rankAdjusted: false,
+    bayesianPriorWeight:
+      sampleSize === 0 ? 1 : 4.5 / (4.5 + sampleSize),
+  };
+  const targetDistribution =
+    predictionTarget === "midterm"
+      ? midtermDistribution
+      : predictionTarget === "final"
+        ? finalDistribution
+        : {
+            average: compositeAverage,
+            sd: compositeSd,
+            rankAdjusted: finalDistribution.rankAdjusted,
+            bayesianPriorWeight: finalDistribution.bayesianPriorWeight,
+          };
+  const sampleScores = sanitizeScores(
+    predictionTarget === "midterm"
+      ? sampleMidtermScores
+      : predictionTarget === "final"
+        ? friendSamples.map((sample) => sample.finalScore)
+        : semesterSampleScores,
+  );
+  const myCompositeScore =
+    predictionTarget === "midterm"
+      ? myMidtermScore
+      : predictionTarget === "final"
+        ? myFinalScore
+        : semesterCompositeScore;
+  const targetAverage = targetDistribution.average;
+  const targetSd = targetDistribution.sd;
+  const se = standardError(targetSd, Math.max(sampleSize, 1));
+
+  // iid 무작위 표본·정규 근사라는 조건부에서의 목표 시험 평균 95% 반폭이다.
+  // 친구 표본이 편향되어 있으면 이 값은 엄밀한 신뢰구간 보장은 아니다.
+  const confidenceSpreadMultiplier = 1.96;
+  const confidence95Score = confidenceSpreadMultiplier * se;
+
   const percentileCurve = buildPercentileCurve({
-    friendSamples,
-    compositeAverage,
-    compositeSd,
+    sampleScores,
+    compositeAverage: targetAverage,
+    compositeSd: targetSd,
     predictionModel,
   });
   const cumulative50Cutoff = scoreAtPercentile(50, percentileCurve);
   const estimatedFinalAverageFromCumulative50Cutoff =
-    midtermAverageInput === null
+    predictionTarget !== "semester" || midtermAverageInput === null
       ? null
       : 2 * cumulative50Cutoff - clamp(midtermAverageInput, 0, 100);
   const myPercentileBelow = percentileAtScore(myCompositeScore, percentileCurve);
@@ -1140,7 +1213,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     courseStudentCount,
   );
   const observedHigherCount = countObservedHigherSamples(
-    friendSamples,
+    sampleScores,
     myCompositeScore,
   );
   const observedRankFloor = clamp(observedHigherCount + 1, 1, courseStudentCount);
@@ -1154,7 +1227,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   // 검증된 빈도주의 보장값은 아니다.
   const meanScoreUncertaintySd = se / 2;
   const bayesianCurveUncertaintySd =
-    finalDistribution.bayesianPriorWeight * estimatedFinalSd * 0.35;
+    targetDistribution.bayesianPriorWeight * targetSd * 0.35;
   const rankScoreUncertaintySd = Math.max(
     Math.sqrt(meanScoreUncertaintySd ** 2 + bayesianCurveUncertaintySd ** 2),
     0.35,
@@ -1235,9 +1308,11 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
       100,
     );
 
-    // 합산점수 = (내 중간 + 내 기말) / 2 이므로
-    // 필요한 기말 = 2 * 목표 합산점수 - 내 중간점수 로 직접 역산할 수 있다.
-    const requiredFinalScore = 2 * cutoffCompositeScore - myMidtermScore;
+    // 학기말은 합산점수에서 필요한 기말을 역산하고, 개별 시험은 컷 점수 자체를 쓴다.
+    const requiredFinalScore =
+      predictionTarget === "semester"
+        ? 2 * cutoffCompositeScore - myMidtermScore
+        : cutoffCompositeScore;
 
     return {
       ...boundary,
@@ -1272,8 +1347,8 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
   const likelyGradeProbability = mostLikelyGrade.probability;
 
   const oneLineLowScoreVisualWeight = getOneLineLowScoreVisualWeight(
-    friendSamples,
-    finalDistribution.bayesianPriorWeight,
+    sampleScores,
+    targetDistribution.bayesianPriorWeight,
   );
 
   const histogramBins = Array.from({ length: 10 }, (_, index) => {
@@ -1297,11 +1372,12 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     isReady,
     missingFields,
     gradeScale,
+    predictionTarget,
     predictionModel,
     sampleScores,
     sampleSize,
-    sampleMean: estimatedFinalAverage,
-    sampleSd: estimatedFinalSd,
+    sampleMean: targetAverage,
+    sampleSd: targetSd,
     averageScoreChange,
     estimatedDifficultyShift,
     rankAdjusted: finalDistribution.rankAdjusted,
@@ -1309,10 +1385,10 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     standardError: se,
     confidence95Score,
     confidencePercent,
-    compositeAverage,
+    compositeAverage: targetAverage,
     cumulative50Cutoff,
     estimatedFinalAverageFromCumulative50Cutoff,
-    compositeSd,
+    compositeSd: targetSd,
     myCompositeScore,
     zScore,
     topPercent,

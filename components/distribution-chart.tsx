@@ -31,6 +31,7 @@ export function DistributionChart({
   ranges,
   courseStudentCount,
   likelyGrade,
+  scoreLabel,
   myCompositeScore,
   uncertaintyLower,
   uncertaintyUpper,
@@ -39,6 +40,7 @@ export function DistributionChart({
   ranges: GradeRange[];
   courseStudentCount: number;
   likelyGrade: number;
+  scoreLabel: string;
   myCompositeScore: number;
   uncertaintyLower: number;
   uncertaintyUpper: number;
@@ -110,7 +112,7 @@ export function DistributionChart({
               ),
             );
 
-            return `합산 ${round(Number(label), 1)}점 · 상위 ${round(
+            return `${scoreLabel} ${round(Number(label), 1)}점 · 상위 ${round(
               topPercent,
               1,
             )}% · 약 ${estimatedRank}등`;

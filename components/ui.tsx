@@ -8,6 +8,7 @@ import {
   clamp,
   type NumericInput,
   type PredictionModel,
+  type PredictionTarget,
 } from "@/lib/grade-analysis";
 
 export function Panel({
@@ -249,9 +250,11 @@ export function NumberField({
 export function PredictionModelSwitch({
   value,
   onChange,
+  locked = false,
 }: {
   value: PredictionModel;
   onChange: (value: PredictionModel) => void;
+  locked?: boolean;
 }) {
   return (
     <div className="grid min-w-0 gap-2">
@@ -264,12 +267,15 @@ export function PredictionModelSwitch({
             <button
               key={option.value}
               type="button"
+              disabled={locked}
               onClick={() => onChange(option.value)}
               className={[
                 "min-h-10 px-1.5 text-sm font-bold leading-tight tracking-normal transition",
                 active
                   ? "bg-blue-900 text-white shadow-sm"
-                  : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
+                  : locked
+                    ? "cursor-not-allowed text-slate-300"
+                    : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
               ].join(" ")}
             >
               {option.shortLabel}
@@ -278,8 +284,52 @@ export function PredictionModelSwitch({
         })}
       </div>
       <p className="text-xs font-bold text-slate-400">
-        {PREDICTION_MODEL_OPTIONS.find((option) => option.value === value)?.description}
+        {locked
+          ? "중간·기말 예측은 쌍봉형 모델만 사용합니다."
+          : PREDICTION_MODEL_OPTIONS.find((option) => option.value === value)
+              ?.description}
       </p>
+    </div>
+  );
+}
+
+export function PredictionTargetSwitch({
+  value,
+  onChange,
+}: {
+  value: PredictionTarget;
+  onChange: (value: PredictionTarget) => void;
+}) {
+  const options: Array<{ value: PredictionTarget; label: string }> = [
+    { value: "midterm", label: "중간" },
+    { value: "final", label: "기말" },
+    { value: "semester", label: "학기말" },
+  ];
+
+  return (
+    <div className="grid min-w-0 gap-2 sm:col-span-2">
+      <span className="text-sm font-bold text-slate-700">예측 대상</span>
+      <div className="grid min-h-12 grid-cols-3 border border-blue-200 bg-white/70 p-1">
+        {options.map((option) => {
+          const active = value === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onChange(option.value)}
+              className={[
+                "min-h-10 px-2 text-sm font-bold transition",
+                active
+                  ? "bg-blue-900 text-white shadow-sm"
+                  : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",
+              ].join(" ")}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

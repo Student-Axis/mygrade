@@ -46,3 +46,6 @@ Thumbs.db
 .npm/
 .yarn/
 .pnpm-store/
+
+# Local Netlify folder
+.netlify

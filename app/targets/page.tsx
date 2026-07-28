@@ -23,6 +23,7 @@ import {
   PREDICTION_MODEL_OPTIONS,
   clamp,
   getPredictionModelLabel,
+  getPredictionTargetLabel,
   round,
 } from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
@@ -109,6 +110,13 @@ function statusClass(status: string) {
 export default function TargetsPage() {
   const { input, analysis, isInitialLoading } = useGradeModel();
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
+  const predictionTargetLabel = getPredictionTargetLabel(
+    analysis.predictionTarget,
+  );
+  const scoreLabel =
+    analysis.predictionTarget === "semester"
+      ? "학기말 합산"
+      : `${predictionTargetLabel} 점수`;
   const predictionModelDescription =
     PREDICTION_MODEL_OPTIONS.find(
       (option) => option.value === analysis.predictionModel,
@@ -185,7 +193,7 @@ export default function TargetsPage() {
   if (!analysis.isReady) {
     return (
       <AppFrame
-        title="상세 리포트"
+        title={`${predictionTargetLabel} 상세`}
         subtitle={input.subject || undefined}
         reportsReady={analysis.isReady}
       >
@@ -223,7 +231,11 @@ export default function TargetsPage() {
       : Math.max(analysis.rankRangeEnd, analysis.rank);
 
   return (
-    <AppFrame title="상세 리포트" subtitle={input.subject} reportsReady={analysis.isReady}>
+    <AppFrame
+      title={`${predictionTargetLabel} 상세`}
+      subtitle={input.subject}
+      reportsReady={analysis.isReady}
+    >
       <div className="grid gap-4">
         {currentGradeRow ? (
           <Panel>
@@ -234,6 +246,7 @@ export default function TargetsPage() {
               <div className="min-w-0">
                 <p className="text-sm font-bold text-blue-900">현재 점수 위치</p>
                 <p className="break-keep text-base font-bold leading-snug text-slate-950 sm:text-lg">
+                  {scoreLabel} {round(analysis.myCompositeScore, 1)}점 ·{" "}
                   {analysis.rankRangeStart}~{analysis.rankRangeEnd}등 ·
                   {analysis.likelyGrade}등급 가능성 {round(
                     analysis.likelyGradeProbability,
@@ -256,6 +269,12 @@ export default function TargetsPage() {
                   analysis.estimatedFinalAverageFromCumulative50Cutoff,
                   1,
                 )}점`}
+                tone="slate"
+              />
+            ) : analysis.predictionTarget !== "semester" ? (
+              <StatTile
+                label={`${predictionTargetLabel} 평균 추정`}
+                value={`${round(analysis.sampleMean, 1)}점`}
                 tone="slate"
               />
             ) : null}
@@ -334,7 +353,9 @@ export default function TargetsPage() {
 
         <Panel id="distribution" className="order-first scroll-mt-28">
           <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-950">점수 분포 분석</h2>
+            <h2 className="text-base font-bold text-slate-950">
+              {predictionTargetLabel} 점수 분포
+            </h2>
             <span className="text-xs font-bold text-slate-400">
               {getPredictionModelLabel(analysis.predictionModel)}
             </span>
@@ -355,6 +376,7 @@ export default function TargetsPage() {
               ranges={possibleGradeRanges}
               courseStudentCount={courseStudentCount}
               likelyGrade={analysis.likelyGrade}
+              scoreLabel={scoreLabel}
               myCompositeScore={analysis.myCompositeScore}
               uncertaintyLower={analysis.compositeUncertaintyLower}
               uncertaintyUpper={analysis.compositeUncertaintyUpper}

@@ -241,62 +241,122 @@ export function AppFrame({
             <aside
               id="app-sidebar"
               aria-label="앱 안내"
-              className="relative flex h-full w-[min(20rem,calc(100vw-2.5rem))] flex-col border-r border-blue-200 bg-[#fbfdff] p-5 shadow-[18px_0_42px_rgba(15,23,42,0.18)]"
+              className="relative flex h-full w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden border-r border-blue-100 bg-slate-50 shadow-[18px_0_42px_rgba(15,23,42,0.18)]"
             >
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-blue-900">내신등급 전망대</p>
-                  <p className="mt-0.5 text-xs font-semibold text-slate-500">사용 안내</p>
+              <div className="flex items-center justify-between gap-3 border-b border-blue-100 bg-white px-4 py-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-900 text-sm font-black text-white shadow-[0_8px_18px_rgba(30,58,138,0.2)]">
+                    내
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-blue-950">
+                      내신등급 전망대
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-slate-500">
+                      도움말과 계산 안내
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
                   aria-label="안내 메뉴 닫기"
                   onClick={() => setSidebarOpen(false)}
-                  className="flex h-9 w-9 items-center justify-center border border-blue-200 bg-white text-blue-900 transition hover:bg-blue-50"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-900 transition hover:bg-blue-100"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="mt-7 grid gap-5 overflow-y-auto pr-1">
-                <section>
-                  <p className="flex items-center gap-2 text-sm font-bold text-blue-900">
-                    <BookOpen className="h-4 w-4" />
-                    추정하는 방식
-                  </p>
-                  <div className="mt-2 grid gap-2 border-l-2 border-blue-200 pl-3 text-xs font-semibold leading-5 text-slate-600">
-                    <p>등급 배정은 10·24·32·24·10% 비율을 기준으로 계산합니다.</p>
-                    <p>표준은 정규분포, 쌍봉형은 두 봉우리 분포, 혼합은 두 분포를 함께 반영합니다.</p>
-                    <p>입력한 중간·기말 점수와 친구 표본으로 등수 범위와 등급 가능성을 추정합니다.</p>
+              <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-4">
+                <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-[0_8px_24px_rgba(30,64,175,0.06)]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-900">
+                      <BookOpen className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-slate-950">예측은 이렇게 해요</p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-slate-400">
+                        입력부터 결과까지 3단계
+                      </p>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={openTutorial}
-                    className="mt-3 inline-flex h-9 w-full items-center justify-center gap-2 border border-blue-200 bg-white text-xs font-bold text-blue-900 transition hover:bg-blue-50"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    튜토리얼 다시 보기
-                  </button>
-                </section>
 
-                <section>
-                  <p className="flex items-center gap-2 text-sm font-bold text-blue-900">
-                    <Database className="h-4 w-4" />
-                    정보 수집
-                  </p>
-                  <div className="mt-2 grid gap-2 border-l-2 border-blue-200 pl-3 text-xs font-semibold leading-5 text-slate-600">
-                    <p>입력한 과목, 점수, 표본 데이터는 등급 추정과 문서 저장에만 사용합니다.</p>
-                    <p>Google 로그인 시 문서를 다시 열 수 있도록 계정 식별자와 입력값을 Firestore에 저장합니다.</p>
-                    <Link href="/privacy" onClick={() => setSidebarOpen(false)} className="font-bold text-blue-800 underline underline-offset-2">
-                      개인정보방침 보기
+                  <ol className="mt-4 grid gap-3">
+                    {[
+                      ["1", "예측 대상과 내 점수 선택"],
+                      ["2", "같은 과목 친구 점수 추가"],
+                      ["3", "예상 등수와 등급 확인"],
+                    ].map(([number, label]) => (
+                      <li
+                        key={number}
+                        className="flex items-center gap-3 text-xs font-bold text-slate-600"
+                      >
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-900 text-[10px] font-black text-white">
+                          {number}
+                        </span>
+                        {label}
+                      </li>
+                    ))}
+                  </ol>
+
+                  <Link
+                    href="/methodology"
+                    onClick={() => setSidebarOpen(false)}
+                    className="mt-4 inline-flex h-11 w-full items-center justify-between rounded-xl bg-blue-900 px-4 text-xs font-bold text-white shadow-[0_8px_18px_rgba(30,58,138,0.18)] transition hover:bg-blue-800"
+                  >
+                    추정 방식 자세히 보기
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={openTutorial}
+                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-blue-100 bg-white px-2 text-[11px] font-bold text-blue-900 transition hover:bg-blue-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      처음 안내
+                    </button>
+                    <Link
+                      href="/tutorial"
+                      onClick={() => setSidebarOpen(false)}
+                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-blue-100 bg-blue-50 px-2 text-[11px] font-bold text-blue-900 transition hover:bg-blue-100"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      상세 튜토리얼
                     </Link>
                   </div>
                 </section>
+
+                <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-blue-900 shadow-sm">
+                      <Database className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-950">내 정보는 안전하게</p>
+                      <p className="mt-1.5 break-keep text-xs font-semibold leading-5 text-slate-600">
+                        점수는 등급 예측과 내신 문서 저장에만 사용해요. 로그인하면
+                        다른 기기에서도 내신 문서를 다시 열 수 있어요.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/privacy"
+                    onClick={() => setSidebarOpen(false)}
+                    className="mt-3 inline-flex h-9 w-full items-center justify-between rounded-xl bg-white px-3 text-xs font-bold text-blue-900 shadow-sm transition hover:bg-blue-100"
+                  >
+                    개인정보방침 보기
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </section>
               </div>
 
-              <div className="mt-auto border-t border-blue-200 pt-4">
-                <p className="text-xs font-semibold text-slate-400">만든 사람</p>
-                <p className="mt-1 text-sm font-bold text-slate-800">황현준(hwanghj09) · 이현승</p>
+              <div className="border-t border-blue-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3">
+                <p className="text-[10px] font-semibold text-slate-400">만든 사람</p>
+                <p className="mt-0.5 text-xs font-bold text-slate-700">
+                  황현준(hwanghj09) · 이현승
+                </p>
               </div>
             </aside>
           </div>
@@ -369,6 +429,14 @@ export function AppFrame({
               </div>
 
               <footer className="shrink-0 border-t border-blue-100 bg-white/95 px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 sm:px-6 sm:pb-6">
+                <Link
+                  href="/tutorial"
+                  onClick={completeTutorial}
+                  className="mb-2.5 inline-flex h-11 w-full items-center justify-center gap-2 border-2 border-blue-200 bg-blue-50 px-4 text-sm font-bold text-blue-900 transition active:bg-blue-100"
+                >
+                  자세한 튜토리얼 보기
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
                 <div
                   className={[
                     "grid gap-2.5",

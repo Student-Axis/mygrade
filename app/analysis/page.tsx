@@ -10,7 +10,11 @@ import {
   PrimaryLink,
   getConfidenceTextClass,
 } from "@/components/ui";
-import { clamp, round } from "@/lib/grade-analysis";
+import {
+  clamp,
+  getPredictionTargetLabel,
+  round,
+} from "@/lib/grade-analysis";
 import { useGradeModel } from "@/lib/use-grade-model";
 
 function useAnimatedNumber(value: number, duration = 850) {
@@ -80,6 +84,13 @@ function CompactProbabilityBar({ value }: { value: number }) {
 export default function AnalysisPage() {
   const { input, analysis, isInitialLoading } = useGradeModel();
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
+  const predictionTargetLabel = getPredictionTargetLabel(
+    analysis.predictionTarget,
+  );
+  const scoreLabel =
+    analysis.predictionTarget === "semester"
+      ? "학기말 합산"
+      : `${predictionTargetLabel} 점수`;
   const visibleGradeProbabilities = analysis.gradeProbabilities.filter(
     (row) => row.probability > 0,
   );
@@ -89,7 +100,7 @@ export default function AnalysisPage() {
   if (!analysis.isReady) {
     return (
       <AppFrame
-        title="요약 리포트"
+        title={`${predictionTargetLabel} 요약`}
         subtitle={input.subject || undefined}
         reportsReady={analysis.isReady}
       >
@@ -116,7 +127,11 @@ export default function AnalysisPage() {
   }
 
   return (
-    <AppFrame title="요약 리포트" subtitle={input.subject} reportsReady={analysis.isReady}>
+    <AppFrame
+      title={`${predictionTargetLabel} 요약`}
+      subtitle={input.subject}
+      reportsReady={analysis.isReady}
+    >
       <div className="grid gap-4">
         <Panel className="bg-white/80">
           <div className="flex items-start justify-between gap-3">
@@ -129,7 +144,7 @@ export default function AnalysisPage() {
                 {analysis.likelyGrade}등급
               </p>
               <p className="mt-2 text-base font-bold text-slate-600">
-                가능성 {round(analysis.likelyGradeProbability, 0)}% · 합산{" "}
+                가능성 {round(analysis.likelyGradeProbability, 0)}% · {scoreLabel}{" "}
                 {round(analysis.myCompositeScore, 1)}점
               </p>
               <p className="mt-1 text-sm font-bold text-slate-500">
