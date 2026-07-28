@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { FirebaseAnalytics } from "@/components/firebase-analytics";
 import { PwaRegister } from "@/components/pwa-register";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -64,6 +65,7 @@ export default function RootLayout({
     <html lang="ko">
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         {children}
+        <FirebaseAnalytics />
         <PwaRegister />
       </body>
     </html>
