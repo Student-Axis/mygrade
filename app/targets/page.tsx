@@ -41,6 +41,8 @@ const DistributionChart = dynamic(
   },
 );
 
+const SURVEY_POPUP_DISMISSED_KEY = "mygrade.surveyPopup.dismissed.v1";
+
 function useAnimatedNumber(value: number, duration = 850) {
   const [animatedValue, setAnimatedValue] = useState(0);
   const animatedValueRef = useRef(0);
@@ -129,6 +131,7 @@ function getProbabilityStatus(probability: number, status: string) {
 export default function TargetsPage() {
   const { input, analysis, isInitialLoading } = useGradeModel();
   const [surveyPopupOpen, setSurveyPopupOpen] = useState(false);
+  const surveyPopupEligibilityRef = useRef<boolean | null>(null);
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
   const predictionTargetLabel = getPredictionTargetLabel(
     analysis.predictionTarget,
@@ -213,7 +216,23 @@ export default function TargetsPage() {
 
     if (!isInitialLoading && analysis.isReady) {
       queueMicrotask(() => {
-        if (!cancelled) setSurveyPopupOpen(true);
+        if (cancelled) return;
+
+        try {
+          if (
+            window.localStorage.getItem(SURVEY_POPUP_DISMISSED_KEY) === "true"
+          ) {
+            return;
+          }
+        } catch {
+          // 저장소를 사용할 수 없으면 현재 방문의 표시 확률만 적용한다.
+        }
+
+        if (surveyPopupEligibilityRef.current === null) {
+          surveyPopupEligibilityRef.current = Math.random() < 1 / 3;
+        }
+
+        if (surveyPopupEligibilityRef.current) setSurveyPopupOpen(true);
       });
     }
 
@@ -238,6 +257,16 @@ export default function TargetsPage() {
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [surveyPopupOpen]);
+
+  function dismissSurveyPopupForever() {
+    try {
+      window.localStorage.setItem(SURVEY_POPUP_DISMISSED_KEY, "true");
+    } catch {
+      // 저장소를 사용할 수 없는 환경에서는 현재 팝업만 닫는다.
+    }
+
+    setSurveyPopupOpen(false);
+  }
 
   if (isInitialLoading) return <LoadingSplash />;
 
@@ -542,6 +571,13 @@ export default function TargetsPage() {
                 className="h-11 border border-blue-200 bg-white px-4 text-sm font-bold text-blue-900 transition hover:bg-blue-50"
               >
                 나중에 하기
+              </button>
+              <button
+                type="button"
+                onClick={dismissSurveyPopupForever}
+                className="h-10 px-4 text-xs font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
+              >
+                다시 보지 않기
               </button>
             </div>
           </section>
