@@ -59,7 +59,7 @@ function toGradeInput(value: Partial<GradeInput> | null | undefined): GradeInput
 }
 
 /**
- * Firestore 스냅샷은 값이 같아도 새 객체로 전달된다. 입력값 자체만 직렬화한 지문을
+ * 원격 DB 스냅샷은 값이 같아도 새 객체로 전달된다. 입력값 자체만 직렬화한 지문을
  * 비교해 원격 동기화가 다시 자동저장을 부르는 순환을 막는다.
  */
 function getInputFingerprint(input: GradeInput) {

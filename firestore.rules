@@ -10,6 +10,11 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/surveyAdmins/$(request.auth.uid));
+    }
+
     function isValidGradeDocument() {
       return request.resource.data.keys().hasOnly([
         'title',
@@ -30,6 +35,70 @@ service cloud.firestore {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidGradeDocument();
       }
+    }
+
+    function isGrade(value) {
+      return value is int && value >= 1 && value <= 5;
+    }
+
+    function isValidSurveyResponse() {
+      return request.resource.data.keys().hasOnly([
+        'ownerUid',
+        'ownerName',
+        'ownerEmail',
+        'subject',
+        'predictedGrade',
+        'actualGrade',
+        'satisfaction',
+        'confidencePercent',
+        'createdAt',
+        'updatedAt'
+      ])
+      && request.resource.data.ownerUid is string
+      && request.resource.data.ownerName is string
+      && (
+        request.resource.data.ownerEmail == null
+        || request.resource.data.ownerEmail is string
+      )
+      && request.resource.data.subject is string
+      && request.resource.data.subject.size() > 0
+      && request.resource.data.subject.size() <= 100
+      && isGrade(request.resource.data.predictedGrade)
+      && (
+        request.resource.data.actualGrade == null
+        || isGrade(request.resource.data.actualGrade)
+      )
+      && isGrade(request.resource.data.satisfaction)
+      && (
+        request.resource.data.confidencePercent == null
+        || (
+          request.resource.data.confidencePercent is number
+          && request.resource.data.confidencePercent >= 0
+          && request.resource.data.confidencePercent <= 100
+        )
+      )
+      && request.resource.data.createdAt is timestamp
+      && request.resource.data.updatedAt is timestamp;
+    }
+
+    match /surveyResponses/{responseId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && isValidSurveyResponse();
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidSurveyResponse();
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /surveyAdmins/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update, delete: if false;
     }
 
     match /{document=**} {

@@ -6,8 +6,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   CircleAlert,
+  MessageSquareText,
   ShieldCheck,
   Target,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { AppFrame } from "@/components/app-frame";
@@ -126,6 +128,7 @@ function getProbabilityStatus(probability: number, status: string) {
 
 export default function TargetsPage() {
   const { input, analysis, isInitialLoading } = useGradeModel();
+  const [surveyPopupOpen, setSurveyPopupOpen] = useState(false);
   const confidencePercent = clamp(analysis.confidencePercent, 0, 100);
   const predictionTargetLabel = getPredictionTargetLabel(
     analysis.predictionTarget,
@@ -204,6 +207,37 @@ export default function TargetsPage() {
   const currentGradeRow = analysis.gradeRows.find(
     (row) => row.grade === analysis.likelyGrade,
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!isInitialLoading && analysis.isReady) {
+      queueMicrotask(() => {
+        if (!cancelled) setSurveyPopupOpen(true);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [analysis.isReady, isInitialLoading, input.subject]);
+
+  useEffect(() => {
+    if (!surveyPopupOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSurveyPopupOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [surveyPopupOpen]);
 
   if (isInitialLoading) return <LoadingSplash />;
 
@@ -460,6 +494,59 @@ export default function TargetsPage() {
           요약 리포트로 돌아가기
         </Link>
       </div>
+
+      {surveyPopupOpen ? (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-[2px] sm:items-center sm:p-5">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="survey-popup-title"
+            className="w-full max-w-md border border-blue-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.3)] sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-blue-900 text-white">
+                <MessageSquareText className="h-5 w-5" />
+              </span>
+              <button
+                type="button"
+                aria-label="설문 안내 닫기"
+                onClick={() => setSurveyPopupOpen(false)}
+                className="flex h-10 w-10 shrink-0 items-center justify-center border border-blue-100 bg-blue-50 text-blue-900 transition hover:bg-blue-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <h2
+              id="survey-popup-title"
+              className="mt-5 break-keep text-2xl font-bold text-slate-950"
+            >
+              예측 결과는 어떠셨나요?
+            </h2>
+            <p className="mt-2 break-keep text-sm font-semibold leading-6 text-slate-600">
+              {input.subject} 예상 결과에 대한 만족도를 남기고, 실제 등급이
+              발표되면 예측과 비교해 보세요.
+            </p>
+
+            <div className="mt-6 grid gap-2">
+              <Link
+                href="/survey"
+                className="inline-flex h-12 items-center justify-center gap-2 bg-blue-900 px-5 text-base font-bold text-white shadow-[0_10px_24px_rgba(30,58,138,0.24)] transition hover:bg-blue-800"
+              >
+                <MessageSquareText className="h-5 w-5" />
+                설문하기
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSurveyPopupOpen(false)}
+                className="h-11 border border-blue-200 bg-white px-4 text-sm font-bold text-blue-900 transition hover:bg-blue-50"
+              >
+                나중에 하기
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </AppFrame>
   );
 }
