@@ -189,15 +189,21 @@ export async function subscribeToUserSurveyResponses(
   );
 }
 
+export async function isSurveyAdmin(userId: string) {
+  const { db, firestoreModule } = await getFirebaseClient();
+  const adminSnapshot = await firestoreModule.getDoc(
+    firestoreModule.doc(db, "surveyAdmins", userId),
+  );
+
+  return adminSnapshot.exists();
+}
+
 export async function getAdminSurveyResponses() {
   const { auth, db, firestoreModule } = await getFirebaseClient();
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error("로그인이 필요합니다.");
 
-  const adminSnapshot = await firestoreModule.getDoc(
-    firestoreModule.doc(db, "surveyAdmins", currentUser.uid),
-  );
-  if (!adminSnapshot.exists()) {
+  if (!(await isSurveyAdmin(currentUser.uid))) {
     throw new Error("관리자 권한이 없습니다.");
   }
 

@@ -17,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { getFirebaseClient } from "@/lib/firebase";
+import { isSurveyAdmin } from "@/lib/survey-firestore";
 
 const TUTORIAL_STORAGE_KEY = "mygrade.tutorial.v1.completed";
 
@@ -66,10 +68,44 @@ export function AppFrame({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(0);
+  const [showSurveyAdmin, setShowSurveyAdmin] = useState(false);
 
   useEffect(() => {
     document.title = `${title} | 내신등급 전망대`;
   }, [title]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+
+    void getFirebaseClient()
+      .then(({ auth, authModule }) => {
+        if (cancelled) return;
+
+        unsubscribe = authModule.onAuthStateChanged(auth, (user) => {
+          if (!user) {
+            setShowSurveyAdmin(false);
+            return;
+          }
+
+          void isSurveyAdmin(user.uid)
+            .then((isAdmin) => {
+              if (!cancelled) setShowSurveyAdmin(isAdmin);
+            })
+            .catch(() => {
+              if (!cancelled) setShowSurveyAdmin(false);
+            });
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setShowSurveyAdmin(false);
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -327,17 +363,19 @@ export function AppFrame({
                       상세 튜토리얼
                     </Link>
                   </div>
-                  <Link
-                    href="/admin/surveys"
-                    onClick={() => setSidebarOpen(false)}
-                    className="mt-2 inline-flex h-10 w-full items-center justify-between rounded-xl border border-blue-100 bg-white px-3 text-[11px] font-bold text-blue-900 transition hover:bg-blue-50"
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <ClipboardCheck className="h-3.5 w-3.5" />
-                      설문 관리자
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  {showSurveyAdmin ? (
+                    <Link
+                      href="/admin/surveys"
+                      onClick={() => setSidebarOpen(false)}
+                      className="mt-2 inline-flex h-10 w-full items-center justify-between rounded-xl border border-blue-100 bg-white px-3 text-[11px] font-bold text-blue-900 transition hover:bg-blue-50"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <ClipboardCheck className="h-3.5 w-3.5" />
+                        설문 관리자
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ) : null}
                 </section>
 
                 <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
