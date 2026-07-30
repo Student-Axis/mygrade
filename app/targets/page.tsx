@@ -327,7 +327,8 @@ export default function TargetsPage() {
                 <p className="text-sm font-bold text-blue-900">현재 점수 위치</p>
                 <p className="break-keep text-base font-bold leading-snug text-slate-950 sm:text-lg">
                   {scoreLabel} {round(analysis.myCompositeScore, 1)}점 ·{" "}
-                  {analysis.rankRangeStart}~{analysis.rankRangeEnd}등 ·
+                  {analysis.rankRangeStart}~{analysis.rankRangeEnd}등
+                  (±{analysis.rankError}등 · 포함 확률 {analysis.rankRangeConfidence}%) ·{" "}
                   {analysis.likelyGrade}등급 가능성 {round(
                     analysis.likelyGradeProbability,
                     0,
@@ -374,9 +375,9 @@ export default function TargetsPage() {
         <Panel id="targets" className="scroll-mt-28">
           <SectionTitle title="등급별 추정 컷 (중앙값 기준)" />
           <p className="mb-3 text-sm font-semibold leading-6 text-slate-600">
-            추정 컷은 현재 입력값의 중앙 추정치입니다. 아래 가능성은 표본과 점수 변동에
-            따른 등수 오차까지 반영하므로, 컷을 넘더라도 다른 등급의 가능성이 더 높게
-            나타날 수 있습니다.
+            추정 컷은 현재 입력값의 중앙 추정치이며, 괄호 안에는 75% 기준 점수
+            오차를 표시합니다. 아래 가능성은 표본과 점수 변동에 따른 등수 오차까지
+            반영하므로, 컷을 넘더라도 다른 등급의 가능성이 더 높게 나타날 수 있습니다.
           </p>
           <div className="overflow-x-auto rounded-none border border-blue-200 bg-white">
             <table className="w-full min-w-[36rem] border-collapse text-left sm:min-w-[40rem]">
@@ -384,7 +385,9 @@ export default function TargetsPage() {
                 <tr>
                   <th className="px-2 py-2 sm:px-3">등급</th>
                   <th className="px-2 py-2 sm:px-3">범위</th>
-                  <th className="px-2 py-2 text-right sm:px-3">중앙 추정 컷</th>
+                  <th className="px-2 py-2 text-right sm:px-3">
+                    중앙 추정 컷 (±오차)
+                  </th>
                   <th className="px-2 py-2 text-right sm:px-3">등급 가능성</th>
                   <th className="px-2 py-2 text-right sm:px-3">가능성 판정</th>
                 </tr>
@@ -407,7 +410,10 @@ export default function TargetsPage() {
                       <td className="px-2 py-2 text-right text-slate-700 sm:px-3">
                         {row.cumulativeTopPercent === 100
                           ? "-"
-                          : `${round(row.cutoffCompositeScore, 1)}점`}
+                          : `${round(row.cutoffCompositeScore, 1)}점 (±${round(
+                              analysis.cutoffScoreError,
+                              1,
+                            )}점)`}
                       </td>
                       <td className="px-2 py-2 text-right text-blue-900 sm:px-3">
                         {round(probability, 0)}%

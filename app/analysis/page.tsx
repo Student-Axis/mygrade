@@ -60,14 +60,6 @@ function AnimatedPercent({
   return <>{round(animatedValue, digits).toFixed(digits)}%</>;
 }
 
-function ProbabilityPercent({ value }: { value: number }) {
-  if (value > 0 && value < 0.05) {
-    return <>0.1% 미만</>;
-  }
-
-  return <AnimatedPercent value={value} digits={1} />;
-}
-
 function CompactProbabilityBar({ value }: { value: number }) {
   const animatedValue = useAnimatedNumber(clamp(value, 0, 100), 850);
 
@@ -92,7 +84,7 @@ export default function AnalysisPage() {
       ? "학기말 합산"
       : `${predictionTargetLabel} 점수`;
   const visibleGradeProbabilities = analysis.gradeProbabilities.filter(
-    (row) => row.probability > 0,
+    (row) => row.probability >= 0.05,
   );
 
   if (isInitialLoading) return <LoadingSplash />;
@@ -148,7 +140,8 @@ export default function AnalysisPage() {
                 {round(analysis.myCompositeScore, 1)}점
               </p>
               <p className="mt-1 text-sm font-bold text-slate-500">
-                추정 등수 {analysis.rankRangeStart}~{analysis.rankRangeEnd}등
+                추정 등수 {analysis.rankRangeStart}~{analysis.rankRangeEnd}등 ·{" "}
+                포함 확률 {analysis.rankRangeConfidence}%
               </p>
             </div>
             <div className="rounded-none border border-rose-100 bg-white px-3 py-2 text-right shadow-sm">
@@ -182,7 +175,6 @@ export default function AnalysisPage() {
           <Panel>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-base font-bold text-slate-950">등급별 가능성</h2>
-              <span className="text-xs font-bold text-slate-400">0% 제외</span>
             </div>
             <div className="grid gap-2">
               {visibleGradeProbabilities.map((row) => (
@@ -192,7 +184,7 @@ export default function AnalysisPage() {
                       {row.grade}등급
                     </span>
                     <span className="text-sm font-bold text-blue-900">
-                      <ProbabilityPercent value={row.probability} />
+                      <AnimatedPercent value={row.probability} digits={1} />
                     </span>
                   </div>
                   <CompactProbabilityBar value={row.probability} />

@@ -111,6 +111,9 @@ function assertAnalysisInvariants(analysis, input) {
   assert.ok(analysis.rankRangeStart >= 1);
   assert.ok(analysis.rankRangeStart <= analysis.rankRangeEnd);
   assert.ok(analysis.rankRangeEnd <= courseStudentCount);
+  assert.equal(analysis.rankRangeConfidence, 75);
+  assert.ok(analysis.cutoffScoreError > 0);
+  assert.ok(Number.isFinite(analysis.cutoffScoreError));
   assert.ok(Number.isFinite(analysis.zScore));
   approximatelyEqual(
     analysis.estimatedFinalAverageFromCumulative50Cutoff,

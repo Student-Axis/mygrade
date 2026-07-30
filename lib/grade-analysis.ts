@@ -93,6 +93,7 @@ export type GradeAnalysis = {
   upperRank: number;
   rankError: number;
   distribution: DistributionPoint[];
+  cutoffScoreError: number;
   compositeUncertainty: number;
   compositeUncertaintyLower: number;
   compositeUncertaintyUpper: number;
@@ -428,7 +429,7 @@ function getEmpiricalSamplePercentile(score: number, sortedScores: number[]) {
 function bimodalDensity(score: number, center: number, spread: number) {
   const safeCenter = clamp(center, 35, 65);
   const centerOffset = clamp((safeCenter - 50) * 0.25, -5, 5);
-  const leftPeak = 30 + centerOffset;
+  const leftPeak = 20 + centerOffset;
   const rightPeak = 70 + centerOffset;
   const peakWidth = clamp(spread * 0.85 + 4, 9, 16);
   const leftDensity = Math.exp(-((score - leftPeak) ** 2) / (2 * peakWidth ** 2));
@@ -1233,9 +1234,12 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     0.35,
   );
   const downsideRankExpansionScale = 1.25;
-  const rankRangeGoodTail = 0.1;
-  const rankRangeBadTail = 0.08;
+  const rankRangeGoodTail = 0.125;
+  const rankRangeBadTail = 0.125;
   const rankRangeConfidence = Math.round((1 - rankRangeGoodTail - rankRangeBadTail) * 100);
+  const cutoffScoreError =
+    rankScoreUncertaintySd *
+    inverseStandardNormal((1 + rankRangeConfidence / 100) / 2);
   const compositeUncertaintyUpper =
     rankScoreUncertaintySd * 1.55;
   const compositeUncertaintyLower =
@@ -1404,6 +1408,7 @@ export function analyzeGradeInput(input: GradeInput): GradeAnalysis {
     upperRank,
     rankError,
     distribution,
+    cutoffScoreError,
     compositeUncertainty,
     compositeUncertaintyLower,
     compositeUncertaintyUpper,
