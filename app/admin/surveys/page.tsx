@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Download,
   LockKeyhole,
   LogIn,
@@ -222,6 +224,13 @@ export default function AdminSurveysPage() {
       reportsReady
       action={
         <div className="flex gap-2">
+          <Link
+            href="/admin"
+            className="inline-flex h-9 items-center gap-1.5 border border-blue-200 bg-white px-3 text-xs font-bold text-blue-900"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            관리자 센터
+          </Link>
           <button
             type="button"
             onClick={() => void refresh()}

@@ -12,7 +12,8 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn()
-        && exists(/databases/$(database)/documents/surveyAdmins/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/surveyAdmins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/surveyAdmins/$(request.auth.uid)).data.enabled == true;
     }
 
     function isValidGradeDocument() {
@@ -35,6 +36,28 @@ service cloud.firestore {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidGradeDocument();
       }
+    }
+
+    function isValidAppUser(userId) {
+      return request.resource.data.keys().hasOnly([
+        'uid',
+        'name',
+        'email',
+        'createdAt',
+        'lastSeenAt'
+      ])
+      && request.resource.data.uid == userId
+      && request.resource.data.uid == request.auth.uid
+      && request.resource.data.name is string
+      && request.resource.data.email == request.auth.token.email
+      && request.resource.data.createdAt is timestamp
+      && request.resource.data.lastSeenAt is timestamp;
+    }
+
+    match /appUsers/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) && isValidAppUser(userId);
+      allow delete: if false;
     }
 
     function isGrade(value) {
@@ -97,8 +120,24 @@ service cloud.firestore {
     }
 
     match /surveyAdmins/{userId} {
-      allow read: if isOwner(userId);
-      allow create, update, delete: if false;
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'enabled',
+          'name',
+          'email',
+          'createdAt',
+          'createdByUid'
+        ])
+        && request.resource.data.enabled == true
+        && request.resource.data.name is string
+        && (
+          request.resource.data.email == null
+          || request.resource.data.email is string
+        )
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdByUid == request.auth.uid;
+      allow delete: if isAdmin() && userId != request.auth.uid;
     }
 
     match /{document=**} {
