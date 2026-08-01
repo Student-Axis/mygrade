@@ -463,10 +463,12 @@ export default function InputPage() {
                 로그아웃
               </button>
             )}
-            <SoftButton onClick={resetAllInput}>
-              <RotateCcw className="mr-1.5 h-4 w-4" />
-              초기화
-            </SoftButton>
+            {!user ? (
+              <SoftButton onClick={resetAllInput}>
+                <RotateCcw className="mr-1.5 h-4 w-4" />
+                초기화
+              </SoftButton>
+            ) : null}
           </div>
         }
       >

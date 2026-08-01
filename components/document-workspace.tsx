@@ -1,6 +1,14 @@
 "use client";
 
-import { Cloud, FileText, LogOut, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Cloud,
+  FileText,
+  LogOut,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import type { GradeDocumentMeta, GradeUser } from "@/lib/use-grade-model";
 
 function formatDocumentTime(value: number) {
@@ -21,6 +29,7 @@ export function DocumentWorkspace({
   onSignOut,
   onCreateDocument,
   onOpenDocument,
+  onResetDocument,
   onDeleteDocument,
   onRefreshDocuments,
 }: {
@@ -32,6 +41,7 @@ export function DocumentWorkspace({
   onSignOut: () => void;
   onCreateDocument: () => void;
   onOpenDocument: (documentId: string) => void;
+  onResetDocument: (documentId: string) => void;
   onDeleteDocument: (documentId: string) => void;
   onRefreshDocuments: () => void;
 }) {
@@ -126,14 +136,26 @@ export function DocumentWorkspace({
                     {documentItem.subject} · {formatDocumentTime(documentItem.updatedAt)}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  aria-label={`${documentItem.title} 삭제`}
-                  onClick={() => onDeleteDocument(documentItem.id)}
-                  className="flex h-8 w-8 items-center justify-center rounded-none text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={documentItem.title + " 초기화"}
+                    title="문서 초기화"
+                    onClick={() => onResetDocument(documentItem.id)}
+                    className="flex h-8 w-8 items-center justify-center rounded-none text-slate-400 transition hover:bg-blue-100 hover:text-blue-900"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={documentItem.title + " 삭제"}
+                    title="문서 삭제"
+                    onClick={() => onDeleteDocument(documentItem.id)}
+                    className="flex h-8 w-8 items-center justify-center rounded-none text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             );
           })}

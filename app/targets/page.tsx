@@ -375,9 +375,13 @@ export default function TargetsPage() {
         <Panel id="targets" className="scroll-mt-28">
           <SectionTitle title="등급별 추정 컷 (중앙값 기준)" />
           <p className="mb-3 text-sm font-semibold leading-6 text-slate-600">
-            추정 컷은 현재 입력값의 중앙 추정치이며, 괄호 안에는 75% 기준 점수
-            오차를 표시합니다. 아래 가능성은 표본과 점수 변동에 따른 등수 오차까지
-            반영하므로, 컷을 넘더라도 다른 등급의 가능성이 더 높게 나타날 수 있습니다.
+            추정 컷은 현재 입력값의 중앙 추정치입니다.{" "}
+            {analysis.predictionTarget === "semester"
+              ? "학기말 예측의 중앙 추정 값은 중간고사와 기말고사 점수를 50%씩 반영한 평균 점수입니다. "
+              : ""}
+            괄호 안에는 75% 기준 점수 오차를 표시합니다. 아래 가능성은 표본과 점수
+            변동에 따른 등수 오차까지 반영하므로, 컷을 넘더라도 다른 등급의 가능성이
+            더 높게 나타날 수 있습니다.
           </p>
           <div className="overflow-x-auto rounded-none border border-blue-200 bg-white">
             <table className="w-full min-w-[36rem] border-collapse text-left sm:min-w-[40rem]">
