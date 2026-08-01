@@ -14,6 +14,7 @@ import { decodeSharedGradeInput } from "./grade-share";
 
 const LEGACY_STORAGE_KEY = "mygrade.input.v4";
 const ACTIVE_DOCUMENT_KEY = "mygrade.activeDocument.v1";
+const DOCUMENTS_INITIALIZED_KEY = "mygrade.documentsInitialized.v1";
 
 export type GradeUser = {
   uid: string;
@@ -119,6 +120,10 @@ function toGradeUser(user: User): GradeUser {
 
 function getActiveDocumentStorageKey(userId: string) {
   return `${ACTIVE_DOCUMENT_KEY}.${userId}`;
+}
+
+function getDocumentsInitializedStorageKey(userId: string) {
+  return `${DOCUMENTS_INITIALIZED_KEY}.${userId}`;
 }
 
 export function useGradeModel() {
@@ -318,6 +323,8 @@ export function useGradeModel() {
               };
             });
             const activeDocumentStorageKey = getActiveDocumentStorageKey(user.uid);
+            const documentsInitializedStorageKey =
+              getDocumentsInitializedStorageKey(user.uid);
             const savedDocumentId = window.localStorage.getItem(activeDocumentStorageKey);
             const nextActiveDocument =
               nextDocuments.find((item) => item.id === activeDocumentIdRef.current) ??
@@ -327,9 +334,10 @@ export function useGradeModel() {
             setDocuments(nextDocuments);
 
             if (nextActiveDocument) {
+              window.localStorage.setItem(documentsInitializedStorageKey, "true");
               setActiveDocumentId(nextActiveDocument.id);
               window.localStorage.setItem(activeDocumentStorageKey, nextActiveDocument.id);
-            } else {
+            } else if (!window.localStorage.getItem(documentsInitializedStorageKey)) {
               const legacySaved = window.localStorage.getItem(LEGACY_STORAGE_KEY);
               const legacyInput = legacySaved
                 ? toGradeInput(JSON.parse(legacySaved) as StoredGradeInput)
@@ -343,8 +351,13 @@ export function useGradeModel() {
               });
 
               if (cancelled) return;
+              window.localStorage.setItem(documentsInitializedStorageKey, "true");
               setActiveDocumentId(createdDocument.id);
               window.localStorage.setItem(activeDocumentStorageKey, createdDocument.id);
+            } else {
+              setActiveDocumentId(null);
+              setInput(DEFAULT_GRADE_INPUT);
+              window.localStorage.removeItem(activeDocumentStorageKey);
             }
 
             setSyncStatus("saved");
@@ -530,6 +543,44 @@ export function useGradeModel() {
     setInput(DEFAULT_GRADE_INPUT);
   }
 
+  async function resetDocument(documentId: string) {
+    if (!user) return;
+
+    try {
+      const { db, firestoreModule } = await getFirebaseClient();
+      const defaultInputFingerprint = getInputFingerprint(DEFAULT_GRADE_INPUT);
+
+      setSyncStatus("saving");
+      setSyncMessage("내신 문서 초기화 중");
+      await firestoreModule.setDoc(
+        firestoreModule.doc(db, "gradeUsers", user.uid, "documents", documentId),
+        {
+          title: "새 성적 문서",
+          subject: "과목 미정",
+          input: DEFAULT_GRADE_INPUT,
+          updatedAt: firestoreModule.serverTimestamp(),
+        },
+        { merge: true },
+      );
+
+      if (documentId === activeDocumentId) {
+        inputRef.current = DEFAULT_GRADE_INPUT;
+        persistedInputFingerprintRef.current = defaultInputFingerprint;
+        localDraftFingerprintRef.current = null;
+        persistInputLocally(DEFAULT_GRADE_INPUT);
+        setInput(DEFAULT_GRADE_INPUT);
+      }
+
+      setSyncStatus("saved");
+      setSyncMessage("내신 문서를 초기화했습니다.");
+      return true;
+    } catch {
+      setSyncStatus("error");
+      setSyncMessage("내신 문서를 초기화하지 못했습니다.");
+      return false;
+    }
+  }
+
   async function signInWithGoogle() {
     try {
       const { auth, googleProvider, authModule } = await getFirebaseClient();
@@ -581,6 +632,7 @@ export function useGradeModel() {
         updatedAt: firestoreModule.serverTimestamp(),
       });
 
+      window.localStorage.setItem(getDocumentsInitializedStorageKey(user.uid), "true");
       setActiveDocumentId(createdDocument.id);
       setInput(DEFAULT_GRADE_INPUT);
       window.localStorage.setItem(getActiveDocumentStorageKey(user.uid), createdDocument.id);
@@ -665,6 +717,7 @@ export function useGradeModel() {
     setInput,
     updateInput,
     resetInput,
+    resetDocument,
     analysis,
     shareImported,
     user,

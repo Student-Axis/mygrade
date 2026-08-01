@@ -19,6 +19,7 @@ export default function DocumentsPage() {
     activeDocumentId,
     createDocument,
     openDocument,
+    resetDocument,
     deleteDocument,
     refreshDocuments,
     syncStatus,
@@ -36,6 +37,24 @@ export default function DocumentsPage() {
   function handleOpenDocument(documentId: string) {
     openDocument(documentId);
     router.push("/");
+  }
+
+  async function handleResetDocument(documentId: string) {
+    const targetDocument = documents.find((documentItem) => documentItem.id === documentId);
+    const documentTitle = targetDocument?.title || "이 문서";
+
+    if (
+      !window.confirm(
+        documentTitle + "의 과목, 점수와 친구 표본을 모두 초기화할까요?",
+      )
+    ) {
+      return;
+    }
+
+    const resetSucceeded = await resetDocument(documentId);
+    if (resetSucceeded && documentId === activeDocumentId) {
+      window.localStorage.removeItem("mygrade.friendDrafts.v1");
+    }
   }
 
   return (
@@ -83,6 +102,7 @@ export default function DocumentsPage() {
           onSignOut={signOutAccount}
           onCreateDocument={handleCreateDocument}
           onOpenDocument={handleOpenDocument}
+          onResetDocument={handleResetDocument}
           onDeleteDocument={deleteDocument}
           onRefreshDocuments={refreshDocuments}
         />
