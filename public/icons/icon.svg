@@ -3,10 +3,10 @@
   <path d="M72 96h368v320H72z" fill="#eff6ff"/>
   <path d="M72 96h368v320H72z" fill="none" stroke="#1d4ed8" stroke-width="22"/>
   <path d="M126 164h260M126 350h268" stroke="#93c5fd" stroke-width="18" stroke-linecap="square"/>
-  <path d="M126 224h82l42 62 58-116 78 144" fill="none" stroke="#be123c" stroke-width="20" stroke-linejoin="round"/>
-  <circle cx="208" cy="224" r="12" fill="#be123c"/>
-  <circle cx="250" cy="286" r="12" fill="#be123c"/>
-  <circle cx="308" cy="170" r="12" fill="#be123c"/>
-  <circle cx="386" cy="314" r="12" fill="#be123c"/>
-  <text x="172" y="314" font-family="Arial, Helvetica, sans-serif" font-size="104" font-weight="800" fill="#1e3a8a">A+</text>
+  <path d="M126 224h82l42 62 58-116 78 144" fill="none" stroke="#2563eb" stroke-width="20" stroke-linejoin="round"/>
+  <circle cx="208" cy="224" r="12" fill="#2563eb"/>
+  <circle cx="250" cy="286" r="12" fill="#2563eb"/>
+  <circle cx="308" cy="170" r="12" fill="#2563eb"/>
+  <circle cx="386" cy="314" r="12" fill="#2563eb"/>
+  <text x="172" y="314" font-family="Arial, Helvetica, sans-serif" font-size="104" font-weight="800" fill="#1e3a8a">+1</text>
 </svg>
