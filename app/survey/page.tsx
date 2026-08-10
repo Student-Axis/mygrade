@@ -122,14 +122,12 @@ export default function SurveyPage() {
   if (isInitialLoading) return <LoadingSplash />;
 
   async function addRecord() {
-    if (!user) {
-      await signInWithGoogle();
-      return;
-    }
+    const recordOwner = user ?? (await signInWithGoogle());
+    if (!recordOwner) return;
 
     const now = Date.now();
     const nextRecord: Omit<SurveyRecord, "id"> = {
-      subject: subject.trim() || "과목 미정",
+      subject: subject.trim().slice(0, 100) || "과목 미정",
       predictedGrade,
       actualGrade,
       satisfaction,
@@ -142,7 +140,7 @@ export default function SurveyPage() {
     setSyncMessage("DB에 저장 중");
 
     try {
-      await createSurveyResponse(nextRecord, user);
+      await createSurveyResponse(nextRecord, recordOwner);
       setSubmitted(true);
       setSyncMessage("");
     } catch {
@@ -209,6 +207,7 @@ export default function SurveyPage() {
               <input
                 value={subject}
                 onChange={(event) => setSubject(event.target.value)}
+                maxLength={100}
                 placeholder="예: 공통수학1"
                 className="h-12 border border-blue-200 bg-white px-3 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-700"
               />
