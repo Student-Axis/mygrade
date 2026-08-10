@@ -587,10 +587,13 @@ export function useGradeModel() {
 
       setSyncStatus("loading");
       setSyncMessage("Google 로그인 중");
-      await authModule.signInWithPopup(auth, googleProvider);
+      const credential = await authModule.signInWithPopup(auth, googleProvider);
+
+      return toGradeUser(credential.user);
     } catch {
       setSyncStatus("error");
       setSyncMessage("Google 로그인에 실패했습니다.");
+      return null;
     }
   }
 
