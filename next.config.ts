@@ -1,5 +1,15 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {};
+const isCapacitorBuild = process.env.CAPACITOR_BUILD === "1";
+
+const nextConfig: NextConfig = {
+  ...(isCapacitorBuild
+    ? {
+        output: "export" as const,
+        trailingSlash: true,
+        images: { unoptimized: true },
+      }
+    : {}),
+};
 
 export default nextConfig;

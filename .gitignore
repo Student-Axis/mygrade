@@ -28,6 +28,13 @@ android/**/build/
 android/**/*.keystore
 android/**/*.jks
 
+# iOS / Capacitor
+ios/App/Pods/
+ios/App/App/public/
+ios/App/DerivedData/
+ios/App/*.xcworkspace/xcuserdata/
+ios/App/*.xcodeproj/xcuserdata/
+
 # Local environment files
 .env
 .env.*
