@@ -1,35 +1,23 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ChevronDown,
-  Check,
-  Link2,
-  LogIn,
-  LogOut,
-  Plus,
-  RotateCcw,
-  Users,
-  X,
-} from "lucide-react";
+import { Check, Share2, LogIn, LogOut, Plus, X } from "lucide-react";
+
 import { AppFrame } from "@/components/app-frame";
 import { LoadingSplash } from "@/components/loading-splash";
+
 import {
   NumberField,
   PredictionModelSwitch,
   PredictionTargetSwitch,
-  PrimaryLink,
-  SoftButton,
-  StatTile,
+  CircleButton,
   SubjectSelect,
+  Toast,
 } from "@/components/ui";
-import {
-  clamp,
-  getPredictionModelLabel,
-  getPredictionTargetLabel,
-  round,
-} from "@/lib/grade-analysis";
+
+import { clamp, getPredictionTargetLabel, round } from "@/lib/grade-analysis";
+
 import { copyPlainText } from "@/lib/clipboard";
 import { buildShareUrl } from "@/lib/grade-share";
 import { useGradeModel } from "@/lib/use-grade-model";
@@ -42,6 +30,12 @@ type FriendDraft = {
 type FriendDrafts = Record<"midterm" | "final" | "semester", FriendDraft>;
 
 const FRIEND_DRAFT_STORAGE_KEY = "mygrade.friendDrafts.v1";
+
+const TABS = [
+  { id: "subject", title: "과목" },
+  { id: "midterm", title: "예측 점수" },
+  { id: "samples", title: "친구 표본" },
+] as const;
 
 function createEmptyFriendDrafts(): FriendDrafts {
   return {
@@ -56,64 +50,34 @@ function readStoredFriendDrafts(): FriendDrafts {
 
   try {
     const storedValue = window.localStorage.getItem(FRIEND_DRAFT_STORAGE_KEY);
+
     if (!storedValue) return emptyDrafts;
 
     const storedDrafts = JSON.parse(storedValue) as Partial<
       Record<keyof FriendDrafts, Partial<FriendDraft>>
     >;
 
-    (Object.keys(emptyDrafts) as Array<keyof FriendDrafts>).forEach((target) => {
-      const storedDraft = storedDrafts[target];
+    (Object.keys(emptyDrafts) as Array<keyof FriendDrafts>).forEach(
+      (target) => {
+        const storedDraft = storedDrafts[target];
 
-      emptyDrafts[target] = {
-        midtermScore:
-          typeof storedDraft?.midtermScore === "string"
-            ? storedDraft.midtermScore
-            : "",
-        finalScore:
-          typeof storedDraft?.finalScore === "string"
-            ? storedDraft.finalScore
-            : "",
-      };
-    });
+        emptyDrafts[target] = {
+          midtermScore:
+            typeof storedDraft?.midtermScore === "string"
+              ? storedDraft.midtermScore
+              : "",
+          finalScore:
+            typeof storedDraft?.finalScore === "string"
+              ? storedDraft.finalScore
+              : "",
+        };
+      },
+    );
   } catch {
     return emptyDrafts;
   }
 
   return emptyDrafts;
-}
-
-function InputSection({
-  title,
-  status,
-  children,
-  id,
-  defaultOpen = true,
-}: {
-  title: string;
-  status: string;
-  children: ReactNode;
-  id?: string;
-  defaultOpen?: boolean;
-}) {
-  return (
-    <details
-      id={id}
-      open={defaultOpen}
-      className="group rounded-none border border-blue-200/80 bg-white/90 shadow-[0_8px_22px_rgba(30,64,175,0.06)]"
-    >
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:hidden">
-        <span className="min-w-0">
-          <span className="block text-base font-bold text-slate-900">{title}</span>
-          <span className="mt-0.5 block truncate text-xs font-bold text-slate-400">
-            {status}
-          </span>
-        </span>
-        <ChevronDown className="h-5 w-5 shrink-0 text-blue-900 transition group-open:rotate-180" />
-      </summary>
-      <div className="border-t border-blue-200/80 p-4">{children}</div>
-    </details>
-  );
 }
 
 function InputProgressCircle({
@@ -132,11 +96,15 @@ function InputProgressCircle({
   const circleStyle = {
     background: `conic-gradient(#1e3a8a ${progressPercent}%, #dbeafe 0)`,
   };
+
   const content = (
     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[10px] font-black leading-none text-blue-900 shadow-inner">
       {isReady ? <Check className="h-4 w-4" /> : `${completed}/${total}`}
     </span>
   );
+
+  const className =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-white shadow-[0_8px_22px_rgba(30,64,175,0.18)]";
 
   if (isReady) {
     return (
@@ -144,7 +112,7 @@ function InputProgressCircle({
         href="/analysis"
         aria-label="요약 리포트 보기"
         title="리포트 준비됨"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-white shadow-[0_8px_22px_rgba(30,64,175,0.18)] transition hover:scale-105"
+        className={`${className} transition hover:scale-105`}
         style={circleStyle}
       >
         {content}
@@ -158,7 +126,7 @@ function InputProgressCircle({
       onClick={onIncompleteClick}
       aria-label={`입력 진행 ${completed}/${total}`}
       title={`입력 진행 ${completed}/${total}`}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-white shadow-[0_8px_22px_rgba(30,64,175,0.18)]"
+      className={className}
       style={circleStyle}
     >
       {content}
@@ -179,19 +147,30 @@ export default function InputPage() {
     signInWithGoogle,
     signOutAccount,
   } = useGradeModel();
+
   const [friendDrafts, setFriendDrafts] = useState<FriendDrafts>(
     createEmptyFriendDrafts,
   );
-  const friendDraft = friendDrafts[input.predictionTarget];
+
   const [shareCopied, setShareCopied] = useState(false);
-  const [highlightedInputId, setHighlightedInputId] = useState<string | null>(null);
+  const [highlightedInputId, setHighlightedInputId] = useState<string | null>(
+    null,
+  );
+  const [activeTab, setActiveTab] = useState("subject");
+
+  const friendDraft = friendDrafts[input.predictionTarget];
+
   const needsMidtermScore =
-    input.predictionTarget === "midterm" || input.predictionTarget === "semester";
+    input.predictionTarget === "midterm" ||
+    input.predictionTarget === "semester";
+
   const needsFinalScore =
     input.predictionTarget === "final" || input.predictionTarget === "semester";
+
   const usesStandardStats =
     input.predictionTarget === "semester" &&
     input.predictionModel !== "inverseNormal";
+
   const activeFriendSamples = input.friendSamples
     .map((sample, index) => ({ sample, index }))
     .filter(
@@ -200,10 +179,13 @@ export default function InputPage() {
         sample.predictionTarget === "semester" ||
         sample.predictionTarget === input.predictionTarget,
     );
+
   const requiredSteps = [
     {
       label: "과목",
-      done: input.subject.trim() !== "" && typeof input.courseStudentCount === "number",
+      done:
+        input.subject.trim() !== "" &&
+        typeof input.courseStudentCount === "number",
     },
     {
       label: "점수",
@@ -219,24 +201,30 @@ export default function InputPage() {
       done: activeFriendSamples.length > 0,
     },
   ];
-  const completedStepCount = requiredSteps.filter((step) => step.done).length;
-  const progressPercent = (completedStepCount / requiredSteps.length) * 100;
-  const sortedFriendSamples = activeFriendSamples
-    .sort(
-      (a, b) => {
-        const scoreGap =
-          b.sample.midtermScore +
-          b.sample.finalScore -
-          (a.sample.midtermScore + a.sample.finalScore);
 
-        return scoreGap === 0 ? a.index - b.index : scoreGap;
-      },
-    );
+  const completedStepCount = requiredSteps.filter((step) => step.done).length;
+
+  const progressPercent = (completedStepCount / requiredSteps.length) * 100;
+
+  const sortedFriendSamples = [...activeFriendSamples].sort((a, b) => {
+    const scoreGap =
+      b.sample.midtermScore +
+      b.sample.finalScore -
+      (a.sample.midtermScore + a.sample.finalScore);
+
+    return scoreGap === 0 ? a.index - b.index : scoreGap;
+  });
+
   const sectionStatus = {
     subject:
       input.subject.trim() === ""
         ? "과목 선택 전"
-        : `${input.subject}${typeof input.courseStudentCount === "number" ? ` · ${input.courseStudentCount}명` : ""}`,
+        : `${input.subject}${
+            typeof input.courseStudentCount === "number"
+              ? ` · ${input.courseStudentCount}명`
+              : ""
+          }`,
+
     score:
       input.predictionTarget === "midterm"
         ? typeof input.myMidtermScore === "number"
@@ -250,11 +238,27 @@ export default function InputPage() {
               typeof input.myFinalScore === "number"
             ? `중간 ${input.myMidtermScore}점 · 기말 ${input.myFinalScore}점`
             : "중간·기말 점수 입력 전",
+
     samples:
       activeFriendSamples.length > 0
         ? `${activeFriendSamples.length}명 추가됨`
         : "표본 입력 전",
   };
+
+  const tabs = [
+    {
+      ...TABS[0],
+      status: sectionStatus.subject,
+    },
+    {
+      ...TABS[1],
+      status: sectionStatus.score,
+    },
+    {
+      ...TABS[2],
+      status: sectionStatus.samples,
+    },
+  ];
 
   useEffect(() => {
     let cancelled = false;
@@ -274,7 +278,7 @@ export default function InputPage() {
     return <LoadingSplash />;
   }
 
-  function updateFriendDraft(key: keyof typeof friendDraft, value: string) {
+  function updateFriendDraft(key: keyof FriendDraft, value: string) {
     setFriendDrafts((current) => {
       const nextDrafts = {
         ...current,
@@ -290,7 +294,7 @@ export default function InputPage() {
           JSON.stringify(nextDrafts),
         );
       } catch {
-        // 기기 저장 공간을 사용할 수 없어도 점수 입력 자체는 계속 허용한다.
+        // 로컬 저장 실패 시에도 입력을 허용한다.
       }
 
       return nextDrafts;
@@ -301,7 +305,10 @@ export default function InputPage() {
     setFriendDrafts((current) => {
       const nextDrafts = {
         ...current,
-        [target]: { midtermScore: "", finalScore: "" },
+        [target]: {
+          midtermScore: "",
+          finalScore: "",
+        },
       };
 
       try {
@@ -310,7 +317,7 @@ export default function InputPage() {
           JSON.stringify(nextDrafts),
         );
       } catch {
-        // 기기 저장 공간을 사용할 수 없어도 화면의 임시값은 지운다.
+        // 화면의 임시값은 초기화한다.
       }
 
       return nextDrafts;
@@ -320,17 +327,19 @@ export default function InputPage() {
   function resetAllInput() {
     resetInput();
     setFriendDrafts(createEmptyFriendDrafts());
+    setActiveTab("subject");
 
     try {
       window.localStorage.removeItem(FRIEND_DRAFT_STORAGE_KEY);
     } catch {
-      // 저장 공간을 사용할 수 없는 환경에서도 초기화는 계속 진행한다.
+      // 초기화는 계속 진행한다.
     }
   }
 
   function addFriendSample() {
     const needsFriendMidterm = input.predictionTarget !== "final";
     const needsFriendFinal = input.predictionTarget !== "midterm";
+
     if (
       (needsFriendMidterm && friendDraft.midtermScore.trim() === "") ||
       (needsFriendFinal && friendDraft.finalScore.trim() === "")
@@ -341,13 +350,12 @@ export default function InputPage() {
     const midtermScore = needsFriendMidterm
       ? Number(friendDraft.midtermScore)
       : Number(friendDraft.finalScore);
+
     const finalScore = needsFriendFinal
       ? Number(friendDraft.finalScore)
       : Number(friendDraft.midtermScore);
-    if (
-      !Number.isFinite(midtermScore) ||
-      !Number.isFinite(finalScore)
-    ) {
+
+    if (!Number.isFinite(midtermScore) || !Number.isFinite(finalScore)) {
       return;
     }
 
@@ -359,6 +367,7 @@ export default function InputPage() {
         predictionTarget: input.predictionTarget,
       },
     ]);
+
     clearFriendDraft();
   }
 
@@ -371,8 +380,8 @@ export default function InputPage() {
 
   async function copyShareLink() {
     const shareUrl = buildShareUrl(input);
-
     const copied = await copyPlainText(shareUrl);
+
     if (!copied) {
       window.prompt("링크를 길게 눌러 복사하세요", shareUrl);
       return;
@@ -395,22 +404,40 @@ export default function InputPage() {
           : "friend-midterm-score",
       "내 기말 점수": "my-final-score",
     };
-    const targetId = targetByMissingField[analysis.missingFields[0] ?? ""] ?? "subject-select";
+
+    const targetId =
+      targetByMissingField[analysis.missingFields[0] ?? ""] ?? "subject-select";
+
     const target = document.getElementById(targetId);
 
     if (!target) return;
 
-    const section = target.closest("details") as HTMLDetailsElement | null;
-    if (section) {
-      section.open = true;
-    }
+    const sectionTabs: Record<string, string> = {
+      "subject-select": "subject",
+      "course-student-count": "subject",
+      "midterm-average": "subject",
+      "midterm-sd": "subject",
+      "my-midterm-score": "midterm",
+      "my-final-score": "midterm",
+      "friend-midterm-score": "samples",
+      "friend-final-score": "samples",
+    };
+
+    setActiveTab(sectionTabs[targetId] ?? "subject");
     setHighlightedInputId(targetId);
+
     window.setTimeout(() => {
-      setHighlightedInputId((current) => (current === targetId ? null : current));
+      setHighlightedInputId((current) =>
+        current === targetId ? null : current,
+      );
     }, 1600);
 
     window.requestAnimationFrame(() => {
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+
       if (
         target instanceof HTMLInputElement ||
         target instanceof HTMLSelectElement ||
@@ -421,12 +448,23 @@ export default function InputPage() {
     });
   }
 
+  const tabButtonClass = (active: boolean) =>
+    [
+      "flex min-h-[62px] w-full items-center gap-3 border px-4 py-3 text-left transition",
+      active
+        ? "border-blue-900 bg-blue-900 text-white"
+        : "border-blue-200 bg-white text-slate-600 hover:bg-blue-50",
+    ].join(" ");
+
   return (
-      <AppFrame
-        title="성적 입력"
-        subtitle={input.subject || undefined}
-        reportsReady={analysis.isReady}
-        headerEnd={
+    <AppFrame
+      title="성적 입력"
+      subtitle={
+        input.subject ? `(과목명) ${input.subject}` : "과목명을 입력하세요"
+      }
+      reportsReady={analysis.isReady}
+      headerEnd={
+        <div className="flex gap-2">
           <InputProgressCircle
             completed={completedStepCount}
             total={requiredSteps.length}
@@ -434,334 +472,457 @@ export default function InputPage() {
             isReady={analysis.isReady}
             onIncompleteClick={focusFirstMissingInput}
           />
-        }
-        action={
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-            <Link
-              href="/documents"
-              className="inline-flex h-8 items-center rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-900 transition hover:bg-blue-100"
+
+          {!user && (
+            <CircleButton onClick={resetAllInput} color="red">
+              <X size={22} strokeWidth={2.5} />
+            </CircleButton>
+          )}
+        </div>
+      }
+      action={
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/documents"
+            className="flex h-10 w-14 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-sm font-bold text-blue-900 transition hover:bg-blue-100"
+          >
+            문서함
+          </Link>
+
+          {!user ? (
+            <button
+              type="button"
+              onClick={signInWithGoogle}
+              disabled={!authReady}
+              className="flex h-10 w-20 shrink-0 items-center justify-center rounded-xl bg-blue-900 text-sm font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              문서함
-            </Link>
-            {!user ? (
-              <button
-                type="button"
-                onClick={signInWithGoogle}
-                disabled={!authReady}
-                className="inline-flex h-8 items-center gap-1 rounded-md bg-blue-900 px-2.5 text-xs font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                {authReady ? "Google 로그인" : "준비 중"}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={signOutAccount}
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-900 transition hover:bg-blue-100"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                로그아웃
-              </button>
-            )}
-            {!user ? (
-              <SoftButton onClick={resetAllInput}>
-                <RotateCcw className="mr-1.5 h-4 w-4" />
-                초기화
-              </SoftButton>
-            ) : null}
-          </div>
-        }
-      >
-      <div className="grid gap-4">
-        {shareImported ? (
-          <div className="rounded-none border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
+              <LogIn className="mr-1 h-3.5 w-3.5" />
+              {authReady ? "로그인" : "준비 중"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={signOutAccount}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-900 transition hover:bg-blue-100"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              로그아웃
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className="grid min-w-0 gap-4">
+        {shareImported && (
+          <div className="border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
             공유 데이터 적용됨
           </div>
-        ) : null}
+        )}
 
-        <InputSection id="section-subject" title="과목" status={sectionStatus.subject}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <PredictionTargetSwitch
-              value={input.predictionTarget}
-              onChange={(value) => updateInput("predictionTarget", value)}
-            />
-            <SubjectSelect
-              id="subject-select"
-              className={highlightedInputId === "subject-select" ? "ring-2 ring-rose-400" : ""}
-              label="과목명"
-              value={input.subject}
-              onChange={(value) => updateInput("subject", value)}
-            />
-            <div>
-              <PredictionModelSwitch
-                value={input.predictionModel}
-                onChange={(value) => updateInput("predictionModel", value)}
-                locked={input.predictionTarget !== "semester"}
-              />
-            </div>
-            <NumberField
-              id="course-student-count"
-              className={highlightedInputId === "course-student-count" ? "ring-2 ring-rose-400" : ""}
-              label="수강자 수"
-              value={input.courseStudentCount}
-              min={1}
-              max={999}
-              onChange={(value) => updateInput("courseStudentCount", value)}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={copyShareLink}
-            className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-none border border-blue-200 bg-white/70 px-4 text-sm font-bold text-blue-900 transition hover:bg-blue-50"
+        <Toast
+          visible={shareCopied}
+          message="공유 링크가 복사되었습니다. 링크를 통해 과목 정보를 불러올 수 있습니다."
+        />
+
+        {/* Vertical Input Layout */}
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          {/* Navigation */}
+          <nav
+            aria-label="성적 입력 단계"
+            className="grid w-full grid-cols-1 gap-2"
           >
-            {shareCopied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
-            {shareCopied ? "공유 링크 복사됨" : "공통 입력값 공유"}
-          </button>
-        </InputSection>
+            {tabs.map((tab, index) => {
+              const active = activeTab === tab.id;
 
-        <InputSection
-          id="section-midterm"
-          title={`${getPredictionTargetLabel(input.predictionTarget)} 예측 점수`}
-          status={sectionStatus.score}
-        >
-          <div className="grid grid-cols-2 gap-3">
-            {needsMidtermScore ? (
-              <NumberField
-                id="my-midterm-score"
-                className={highlightedInputId === "my-midterm-score" ? "ring-2 ring-rose-400" : ""}
-                label="내 중간 점수"
-                value={input.myMidtermScore}
-                min={0}
-                max={100}
-                onChange={(value) => updateInput("myMidtermScore", value)}
-              />
-            ) : null}
-            {needsFinalScore ? (
-              <NumberField
-                id="my-final-score"
-                className={highlightedInputId === "my-final-score" ? "ring-2 ring-rose-400" : ""}
-                label="내 기말 점수"
-                value={input.myFinalScore}
-                min={0}
-                max={100}
-                onChange={(value) =>
-                  updateInput("myFinalScore", value === "" ? "" : clamp(value, 0, 100))
-                }
-              />
-            ) : null}
-            {input.predictionTarget === "semester" ? (
-              <NumberField
-                id="midterm-average"
-                className={highlightedInputId === "midterm-average" ? "ring-2 ring-rose-400" : ""}
-                label={usesStandardStats ? "중간 평균" : "중간 평균 (선택)"}
-                value={input.midtermAverage}
-                min={0}
-                max={100}
-                onChange={(value) => updateInput("midtermAverage", value)}
-              />
-            ) : null}
-            {input.predictionTarget === "semester" && usesStandardStats ? (
-                <NumberField
-                  id="midterm-sd"
-                  className={highlightedInputId === "midterm-sd" ? "ring-2 ring-rose-400" : ""}
-                  label="중간 표준편차"
-                  value={input.midtermSd}
-                  min={1}
-                  max={40}
-                  step={0.1}
-                  onChange={(value) => updateInput("midtermSd", value)}
-                />
-            ) : null}
-          </div>
-          <p className="mt-3 text-xs font-bold leading-5 text-slate-500">
-            {input.predictionTarget === "midterm"
-              ? "중간고사 예측에는 내 중간 점수만 사용합니다."
-              : input.predictionTarget === "final"
-                ? "기말고사 예측에는 내 기말 점수만 사용합니다."
-                : "학기말 예측은 중간·기말 점수를 같은 비율로 합산합니다."}
-          </p>
-        </InputSection>
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  aria-current={active ? "step" : undefined}
+                  className={tabButtonClass(active)}
+                >
+                  <span
+                    className={[
+                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                      active
+                        ? "bg-white/15 text-white"
+                        : "bg-blue-50 text-blue-900",
+                    ].join(" ")}
+                  >
+                    {index + 1}
+                  </span>
 
-        <InputSection
-          id="section-samples"
-          title={`${getPredictionTargetLabel(input.predictionTarget)} 친구 표본`}
-          status={sectionStatus.samples}
-        >
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-none bg-white/70 px-2.5 text-sm font-bold text-blue-900">
-              <Users className="h-4 w-4" />
-              {analysis.sampleSize}명
-            </span>
-          </div>
-          <form
-            className="grid gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              addFriendSample();
-            }}
-          >
-            <div
-              className={[
-                "grid items-end gap-2",
-                input.predictionTarget === "semester"
-                  ? "grid-cols-2 sm:grid-cols-[1fr_1fr_auto]"
-                  : "grid-cols-[minmax(0,1fr)_auto]",
-              ].join(" ")}
-            >
-              {input.predictionTarget !== "final" ? (
-                <label className="grid min-w-0 gap-2">
-                  <span className="text-sm font-bold text-slate-700">
-                    친구 중간 점수
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold">{tab.title}</span>
+
+                    <span
+                      className={[
+                        "mt-0.5 block text-xs font-semibold",
+                        active ? "text-blue-100" : "text-slate-400",
+                      ].join(" ")}
+                    >
+                      {tab.status}
+                    </span>
                   </span>
-                  <input
-                    id="friend-midterm-score"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={100}
-                    value={friendDraft.midtermScore}
-                    onChange={(event) =>
-                      updateFriendDraft("midtermScore", event.target.value)
-                    }
-                    placeholder="점수"
-                    className={[
-                      "h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white",
-                      highlightedInputId === "friend-midterm-score" ? "ring-2 ring-rose-400" : "",
-                    ].join(" ")}
-                  />
-                </label>
-              ) : null}
-              {input.predictionTarget !== "midterm" ? (
-                <label className="grid min-w-0 gap-2">
-                  <span className="text-sm font-bold text-slate-700">
-                    친구 기말 점수
-                  </span>
-                  <input
-                    id="friend-final-score"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={100}
-                    value={friendDraft.finalScore}
-                    onChange={(event) =>
-                      updateFriendDraft("finalScore", event.target.value)
-                    }
-                    placeholder="점수"
-                    className={[
-                      "h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white",
-                      highlightedInputId === "friend-final-score" ? "ring-2 ring-rose-400" : "",
-                    ].join(" ")}
-                  />
-                </label>
-              ) : null}
-              <button
-                type="submit"
-                aria-label="친구 표본 추가"
+
+                  {requiredSteps[index].done && (
+                    <Check
+                      className={[
+                        "h-4 w-4 shrink-0",
+                        active ? "text-white" : "text-blue-700",
+                      ].join(" ")}
+                    />
+                  )}
+                </button>
+              );
+            })}
+
+            {analysis.isReady && (
+              <Link
+                href="/analysis"
                 className={[
-                  "flex h-12 shrink-0 items-center justify-center rounded-none bg-blue-900 text-white shadow-sm transition hover:bg-blue-800",
-                  input.predictionTarget === "semester"
-                    ? "col-span-2 w-full sm:col-span-1 sm:w-12"
-                    : "w-12",
+                  tabButtonClass(false),
+                  "justify-start font-bold",
                 ].join(" ")}
               >
-                <Plus className="h-5 w-5" />
-              </button>
-            </div>
-          </form>
-          <p className="mt-2 text-xs font-bold leading-5 text-slate-500">
-            입력 중인 친구 점수는 이 기기에 자동으로 임시 저장됩니다.
-          </p>
-          <div className="mt-3 min-h-12 rounded-none border border-blue-200 bg-white/70 p-2">
-            {sortedFriendSamples.length > 0 ? (
-              <div className="grid gap-2">
-                {sortedFriendSamples.map(({ sample, index }) => (
-                  <div
-                    key={`${sample.midtermScore}-${sample.finalScore}-${index}`}
-                    className="flex items-center justify-between gap-2 rounded-none border border-blue-200 bg-white px-3 py-2 shadow-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-950">
-                        {input.predictionTarget === "midterm"
-                          ? `중간 ${sample.midtermScore}점`
-                          : input.predictionTarget === "final"
-                            ? `기말 ${sample.finalScore}점`
-                            : `중간 ${sample.midtermScore}점 → 기말 ${sample.finalScore}점`}
-                      </p>
-                      {input.predictionTarget === "semester" ? (
-                        <p className="mt-0.5 text-xs font-bold text-slate-500">
-                          변화 {sample.finalScore - sample.midtermScore >= 0 ? "+" : ""}
-                          {round(sample.finalScore - sample.midtermScore, 1)}점
-                        </p>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`${index + 1}번째 친구 표본 삭제`}
-                      onClick={() => removeFriendSample(index)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-slate-400 transition hover:bg-white/70 hover:text-blue-900"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-900">
+                  <Check className="h-4 w-4" />
+                </span>
+
+                <span className="text-sm font-bold">요약 리포트 보기</span>
+              </Link>
+            )}
+          </nav>
+
+          {/* Tab Content */}
+          <div className="min-w-0 bg-white">
+            {/* Subject */}
+            {activeTab === "subject" && (
+              <section>
+                <div className="flex min-h-14 items-center justify-between gap-3 border-b border-blue-200 px-4 py-3">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-slate-900">과목</h3>
+
+                    <p className="mt-0.5 truncate text-xs font-bold text-slate-400">
+                      {sectionStatus.subject}
+                    </p>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="flex h-8 items-center px-1 text-sm font-bold text-slate-400">
-                추가된 점수 없음
-              </p>
+
+                  <CircleButton
+                    onClick={copyShareLink}
+                    color="blue"
+                    bordered={false}
+                  >
+                    {shareCopied ? (
+                      <Check className="h-5 w-5 stroke-[2]" />
+                    ) : (
+                      <Share2 className="h-5 w-5 stroke-[2]" />
+                    )}
+                  </CircleButton>
+                </div>
+
+                <div className="p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <PredictionTargetSwitch
+                      value={input.predictionTarget}
+                      onChange={(value) =>
+                        updateInput("predictionTarget", value)
+                      }
+                    />
+
+                    <PredictionModelSwitch
+                      value={input.predictionModel}
+                      onChange={(value) =>
+                        updateInput("predictionModel", value)
+                      }
+                      locked={input.predictionTarget !== "semester"}
+                    />
+
+                    <div className="flex w-full min-w-0 items-end gap-2">
+                      <SubjectSelect
+                        id="subject-select"
+                        className={
+                          highlightedInputId === "subject-select"
+                            ? "ring-2 ring-rose-400"
+                            : ""
+                        }
+                        label="과목명"
+                        value={input.subject}
+                        onChange={(value) => updateInput("subject", value)}
+                      />
+
+                      <NumberField
+                        id="course-student-count"
+                        labelClassName="grid min-w-0 flex-1 gap-2"
+                        className={
+                          highlightedInputId === "course-student-count"
+                            ? "ring-2 ring-rose-400"
+                            : ""
+                        }
+                        label="수강자 수"
+                        value={input.courseStudentCount}
+                        min={1}
+                        max={999}
+                        onChange={(value) =>
+                          updateInput("courseStudentCount", value)
+                        }
+                      />
+                    </div>
+
+                    <div className="flex w-full min-w-0 items-end gap-2">
+                      {input.predictionTarget === "semester" && (
+                        <NumberField
+                          id="midterm-average"
+                          labelClassName="grid min-w-0 flex-1 gap-2"
+                          className={
+                            highlightedInputId === "midterm-average"
+                              ? "ring-2 ring-rose-400"
+                              : ""
+                          }
+                          label={
+                            usesStandardStats ? "중간 평균" : "중간 평균 (선택)"
+                          }
+                          value={input.midtermAverage}
+                          min={0}
+                          max={100}
+                          onChange={(value) =>
+                            updateInput("midtermAverage", value)
+                          }
+                        />
+                      )}
+
+                      {input.predictionTarget === "semester" &&
+                        usesStandardStats && (
+                          <NumberField
+                            id="midterm-sd"
+                            labelClassName="grid min-w-0 flex-1 gap-2"
+                            className={
+                              highlightedInputId === "midterm-sd"
+                                ? "ring-2 ring-rose-400"
+                                : ""
+                            }
+                            label="중간 표준편차"
+                            value={input.midtermSd}
+                            min={1}
+                            max={40}
+                            step={0.1}
+                            onChange={(value) =>
+                              updateInput("midtermSd", value)
+                            }
+                          />
+                        )}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Prediction Scores */}
+            {activeTab === "midterm" && (
+              <section>
+                <div className="border-b border-blue-200 px-4 py-3">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {`${getPredictionTargetLabel(input.predictionTarget)} 예측 점수`}
+                  </h3>
+
+                  <p className="mt-0.5 text-xs font-bold text-slate-400">
+                    {sectionStatus.score}
+                  </p>
+                </div>
+
+                <div className="p-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    {needsMidtermScore && (
+                      <NumberField
+                        id="my-midterm-score"
+                        className={
+                          highlightedInputId === "my-midterm-score"
+                            ? "ring-2 ring-rose-400"
+                            : ""
+                        }
+                        label="내 중간 점수"
+                        value={input.myMidtermScore}
+                        min={0}
+                        max={100}
+                        onChange={(value) =>
+                          updateInput("myMidtermScore", value)
+                        }
+                      />
+                    )}
+
+                    {needsFinalScore && (
+                      <NumberField
+                        id="my-final-score"
+                        className={
+                          highlightedInputId === "my-final-score"
+                            ? "ring-2 ring-rose-400"
+                            : ""
+                        }
+                        label="내 기말 점수"
+                        value={input.myFinalScore}
+                        min={0}
+                        max={100}
+                        onChange={(value) =>
+                          updateInput(
+                            "myFinalScore",
+                            value === "" ? "" : clamp(value, 0, 100),
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Friend Samples */}
+            {activeTab === "samples" && (
+              <section>
+                <div className="border-b border-blue-200 px-4 py-3">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {`${getPredictionTargetLabel(input.predictionTarget)} 친구 표본`}
+                  </h3>
+
+                  <p className="mt-0.5 text-xs font-bold text-slate-400">
+                    {sectionStatus.samples}
+                  </p>
+                </div>
+
+                <div className="p-4">
+                  <form
+                    className="grid gap-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      addFriendSample();
+                    }}
+                  >
+                    <div className="flex w-full min-w-0 items-end gap-2">
+                      {input.predictionTarget !== "final" && (
+                        <label className="grid min-w-0 flex-1 gap-2">
+                          <span className="text-sm font-bold text-slate-700">
+                            친구 중간 점수
+                          </span>
+
+                          <input
+                            id="friend-midterm-score"
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            max={100}
+                            value={friendDraft.midtermScore}
+                            onChange={(event) =>
+                              updateFriendDraft(
+                                "midtermScore",
+                                event.target.value,
+                              )
+                            }
+                            placeholder="점수"
+                            className={[
+                              "h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white",
+                              highlightedInputId === "friend-midterm-score"
+                                ? "ring-2 ring-rose-400"
+                                : "",
+                            ].join(" ")}
+                          />
+                        </label>
+                      )}
+
+                      {input.predictionTarget !== "midterm" && (
+                        <label className="grid min-w-0 flex-1 gap-2">
+                          <span className="text-sm font-bold text-slate-700">
+                            친구 기말 점수
+                          </span>
+
+                          <input
+                            id="friend-final-score"
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            max={100}
+                            value={friendDraft.finalScore}
+                            onChange={(event) =>
+                              updateFriendDraft(
+                                "finalScore",
+                                event.target.value,
+                              )
+                            }
+                            placeholder="점수"
+                            className={[
+                              "h-12 min-w-0 rounded-none border border-blue-200 bg-white/70 px-3 text-base font-semibold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-700 focus:bg-white",
+                              highlightedInputId === "friend-final-score"
+                                ? "ring-2 ring-rose-400"
+                                : "",
+                            ].join(" ")}
+                          />
+                        </label>
+                      )}
+
+                      <button
+                        type="submit"
+                        aria-label="친구 표본 추가"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-none bg-blue-900 text-white shadow-sm transition hover:bg-blue-800"
+                      >
+                        <Plus className="h-5 w-5" />
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="mt-2">
+                    {sortedFriendSamples.length > 0 ? (
+                      <div className="grid gap-2">
+                        {sortedFriendSamples.map(({ sample, index }) => (
+                          <div
+                            key={`${sample.midtermScore}-${sample.finalScore}-${index}`}
+                            className="flex items-center justify-between gap-2 rounded-none border border-blue-200 bg-white px-3 py-2 shadow-sm"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-slate-950">
+                                {input.predictionTarget === "midterm"
+                                  ? `중간 ${sample.midtermScore}점`
+                                  : input.predictionTarget === "final"
+                                    ? `기말 ${sample.finalScore}점`
+                                    : `중간 ${sample.midtermScore}점 → 기말 ${sample.finalScore}점`}
+                              </p>
+
+                              {input.predictionTarget === "semester" && (
+                                <p className="mt-0.5 text-xs font-bold text-slate-500">
+                                  변화{" "}
+                                  {sample.finalScore - sample.midtermScore >= 0
+                                    ? "+"
+                                    : ""}
+                                  {round(
+                                    sample.finalScore - sample.midtermScore,
+                                    1,
+                                  )}
+                                  점
+                                </p>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              aria-label={`${index + 1}번째 친구 표본 삭제`}
+                              onClick={() => removeFriendSample(index)}
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none text-slate-400 transition hover:bg-white/70 hover:text-blue-900"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="flex h-8 items-center px-1 text-sm font-bold text-slate-400">
+                        추가된 점수 없음
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </section>
             )}
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3">
-            {input.predictionTarget !== "semester" ? (
-              <StatTile
-                label={`${getPredictionTargetLabel(input.predictionTarget)} 평균 추정`}
-                value={
-                  analysis.sampleSize > 0
-                    ? `${round(analysis.sampleMean, 1)}점`
-                    : "-"
-                }
-              />
-            ) : analysis.estimatedFinalAverageFromCumulative50Cutoff !== null ? (
-              <StatTile
-                label="기말 평균 추정"
-                value={`${round(
-                  analysis.estimatedFinalAverageFromCumulative50Cutoff,
-                  1,
-                )}점`}
-              />
-            ) : null}
-            <StatTile
-              label="점수 변화"
-              value={
-                analysis.sampleSize > 0
-                  ? `${analysis.estimatedDifficultyShift >= 0 ? "+" : ""}${round(
-                      analysis.estimatedDifficultyShift,
-                      1,
-                    )}점`
-                  : "-"
-              }
-              tone="slate"
-            />
-            <StatTile
-              label="분포 모델"
-              value={getPredictionModelLabel(analysis.predictionModel)}
-              tone="green"
-            />
-          </div>
-        </InputSection>
-
-        {analysis.isReady ? (
-          <PrimaryLink href="/analysis">요약 리포트 보기</PrimaryLink>
-        ) : (
-          <button
-            type="button"
-            onClick={focusFirstMissingInput}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 border border-slate-200 bg-slate-100 px-4 text-base font-bold text-slate-500 shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-900"
-          >
-            필수 입력 {analysis.missingFields.length}개 남음
-          </button>
-        )}
+        </div>
       </div>
-      </AppFrame>
+    </AppFrame>
   );
 }

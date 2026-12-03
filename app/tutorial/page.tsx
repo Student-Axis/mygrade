@@ -226,15 +226,15 @@ export default function TutorialPage() {
           돌아가기
         </Link>
 
-        <Panel className="!border-blue-900 !bg-blue-900 text-white">
+        <Panel className="!border-blue-900 !bg-blue-900 text-white p-4 rounded-lg">
           <p className="text-sm font-bold text-blue-100">전체 사용 설명서</p>
           <h2 className="mt-2 break-keep text-3xl font-bold leading-tight">
             앱의 모든 기능을
-            <br />
-            한 번에 알아보세요
+            <br />한 번에 알아보세요
           </h2>
           <p className="mt-3 break-keep text-sm font-semibold leading-6 text-blue-100">
-            입력과 예측부터 공유, 리포트, 내신 문서함과 도움말까지 순서대로 설명합니다.
+            입력과 예측부터 공유, 리포트, 내신 문서함과 도움말까지 순서대로
+            설명합니다.
           </p>
         </Panel>
 

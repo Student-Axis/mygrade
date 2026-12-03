@@ -32,8 +32,7 @@ const tabs = [
 const tutorialSteps = [
   {
     title: "과목과 내 점수를 입력하세요",
-    description:
-      "과목, 수강 인원, 중간·기말 점수를 입력하면 내 합산점수를 계산할 수 있어요.",
+    description: "과목, 인원, 중간·기말 점수 등 기본적인 정보를 입력해요.",
     icon: ClipboardList,
   },
   {
@@ -175,38 +174,23 @@ export function AppFrame({
 
   return (
     <main className="min-h-dvh w-full overflow-x-hidden text-slate-900">
-      <div className="relative min-h-dvh w-full bg-white/70 shadow-[0_0_0_1px_rgba(30,64,175,0.08)] sm:mx-auto sm:max-w-3xl">
-        <div className="pointer-events-none absolute inset-y-0 left-12 w-px bg-rose-200/80" />
+      <div className="relative min-h-dvh w-full bg-white/70">
         <header className="sticky top-0 z-20 border-b border-blue-200/70 bg-white/90 px-3 pb-3 pt-4 backdrop-blur sm:px-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                aria-label="안내 메뉴 열기"
-                aria-expanded={sidebarOpen}
-                aria-controls="app-sidebar"
-                onClick={() => setSidebarOpen(true)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center border border-blue-200 bg-white text-blue-900 transition hover:bg-blue-50"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <Link href="/" className="flex min-w-0 items-center gap-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center border-b-2 border-blue-700 text-sm font-bold text-blue-800">
-                  내
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold text-blue-900">
-                    내신등급 전망대
-                  </span>
-                  <span className="block truncate text-xs font-semibold text-slate-500">
-                    Grade Observatory
-                  </span>
-                </span>
-              </Link>
-            </div>
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              aria-label="안내 메뉴 열기"
+              aria-expanded={sidebarOpen}
+              aria-controls="app-sidebar"
+              onClick={() => setSidebarOpen(true)}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-900 transition hover:bg-blue-100"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
             {action ? (
-              <div className="w-full min-w-0 sm:w-auto">
-                <div className="flex flex-wrap justify-end gap-y-1.5">{action}</div>
+              <div className="flex min-w-0 flex-wrap justify-end gap-y-1.5">
+                {action}
               </div>
             ) : null}
           </div>
@@ -216,21 +200,27 @@ export function AppFrame({
                 {title}
               </h1>
               {subtitle ? (
-                <p className="mt-1 truncate text-sm font-medium text-slate-500">{subtitle}</p>
+                <p className="mt-1 truncate text-sm font-medium text-slate-500">
+                  {subtitle}
+                </p>
               ) : null}
             </div>
             {headerEnd ? <div className="shrink-0">{headerEnd}</div> : null}
           </div>
         </header>
 
-        <div className="relative px-3 pb-36 pt-3 sm:px-4 sm:pt-4">{children}</div>
+        <div className="relative px-3 pb-36 pt-3 sm:px-4 sm:pt-4">
+          {children}
+        </div>
 
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-blue-200 bg-white px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2.5 shadow-[0_-14px_30px_rgba(30,64,175,0.18)]">
           <div className="grid w-full grid-cols-3 gap-2 sm:mx-auto sm:max-w-3xl">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active =
-                tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+                tab.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(tab.href);
               const disabled = tab.href !== "/" && !reportsReady;
               const className = [
                 "flex h-14 flex-col items-center justify-center gap-1 border-2 text-xs font-bold shadow-sm transition sm:flex-row sm:gap-2 sm:text-sm",
@@ -286,9 +276,6 @@ export function AppFrame({
             >
               <div className="flex items-center justify-between gap-3 border-b border-blue-100 bg-white px-4 py-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-900 text-sm font-black text-white shadow-[0_8px_18px_rgba(30,58,138,0.2)]">
-                    내
-                  </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-blue-950">
                       내신등급 전망대
@@ -315,14 +302,16 @@ export function AppFrame({
                       <BookOpen className="h-4 w-4" />
                     </span>
                     <div>
-                      <p className="text-sm font-bold text-slate-950">예측은 이렇게 해요</p>
+                      <p className="text-sm font-bold text-slate-950">
+                        예측은 이렇게 해요
+                      </p>
                       <p className="mt-0.5 text-[11px] font-semibold text-slate-400">
                         입력부터 결과까지 3단계
                       </p>
                     </div>
                   </div>
 
-                  <ol className="mt-4 grid gap-3">
+                  <ol className="mt-4 grid gap-2">
                     {[
                       ["1", "예측 대상과 내 점수 선택"],
                       ["2", "같은 과목 친구 점수 추가"],
@@ -388,10 +377,13 @@ export function AppFrame({
                       <Database className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-950">내 정보는 안전하게</p>
+                      <p className="text-sm font-bold text-slate-950">
+                        내 정보는 안전하게
+                      </p>
                       <p className="mt-1.5 break-keep text-xs font-semibold leading-5 text-slate-600">
-                        점수는 등급 예측과 내신 문서 저장에만 사용해요. 로그인하면
-                        다른 기기에서도 내신 문서를 다시 열 수 있어요.
+                        점수는 등급 예측과 내신 문서 저장에만 사용해요.
+                        로그인하면 다른 기기에서도 내신 문서를 다시 열 수
+                        있어요.
                       </p>
                     </div>
                   </div>
@@ -407,9 +399,11 @@ export function AppFrame({
               </div>
 
               <div className="border-t border-blue-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3">
-                <p className="text-[10px] font-semibold text-slate-400">만든 사람</p>
+                <p className="text-[10px] font-semibold text-slate-400">
+                  만든 사람
+                </p>
                 <p className="mt-0.5 text-xs font-bold text-slate-700">
-                  황현준(hwanghj09) · 이현승
+                  황현준 · 이현승
                 </p>
               </div>
             </aside>
@@ -427,9 +421,6 @@ export function AppFrame({
               <header className="shrink-0 px-5 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 sm:pt-6">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center border-b-2 border-blue-700 text-sm font-bold text-blue-800">
-                      내
-                    </span>
                     <span className="truncate text-sm font-bold text-blue-950">
                       내신등급 전망대
                     </span>
@@ -477,7 +468,7 @@ export function AppFrame({
                 >
                   {currentTutorialStep.title}
                 </h2>
-                <p className="mt-4 max-w-sm break-keep text-[15px] font-semibold leading-7 text-slate-600">
+                <p className="mt-4 max-w-sm break-keep text-[15px] font-semibold leading-2 text-slate-600">
                   {currentTutorialStep.description}
                 </p>
               </div>
@@ -500,7 +491,9 @@ export function AppFrame({
                   {tutorialStep > 0 ? (
                     <button
                       type="button"
-                      onClick={() => setTutorialStep((step) => Math.max(0, step - 1))}
+                      onClick={() =>
+                        setTutorialStep((step) => Math.max(0, step - 1))
+                      }
                       aria-label="이전 단계"
                       className="flex h-14 items-center justify-center border-2 border-blue-200 bg-white text-blue-900 transition active:bg-blue-50"
                     >
@@ -520,8 +513,7 @@ export function AppFrame({
                   >
                     {isLastTutorialStep ? (
                       <>
-                        <Check className="h-5 w-5" />
-                        내 성적 알아보기
+                        <Check className="h-5 w-5" />내 성적 알아보기
                       </>
                     ) : (
                       <>
