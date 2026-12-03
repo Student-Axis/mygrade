@@ -175,8 +175,8 @@ export function AppFrame({
   return (
     <main className="min-h-dvh w-full overflow-x-hidden text-slate-900">
       <div className="relative min-h-dvh w-full bg-white/70">
-        <header className="sticky top-0 z-20 border-b border-blue-200/70 bg-white/90 px-3 pb-3 pt-4 backdrop-blur sm:px-4">
-          <div className="flex items-center justify-between">
+        <header className="sticky top-0 z-20 border-b border-blue-200/70 bg-white/90 px-3 pb-3 pt-4 backdrop-blur sm:px-6">
+          <div className="mx-auto flex max-w-[69rem] items-center justify-between gap-3">
             <button
               type="button"
               aria-label="안내 메뉴 열기"
@@ -194,13 +194,13 @@ export function AppFrame({
               </div>
             ) : null}
           </div>
-          <div className="mt-4 flex items-end justify-between gap-3">
+          <div className="mx-auto mt-3 flex max-w-[69rem] items-center justify-between gap-3 sm:mt-4">
             <div className="min-w-0">
-              <h1 className="truncate text-2xl font-bold tracking-normal text-slate-900">
+              <h1 className="break-keep text-xl font-bold leading-snug tracking-tight text-slate-900 sm:text-2xl">
                 {title}
               </h1>
               {subtitle ? (
-                <p className="mt-1 truncate text-sm font-medium text-slate-500">
+                <p className="mt-1 break-keep text-sm font-medium leading-5 text-slate-600">
                   {subtitle}
                 </p>
               ) : null}
@@ -209,11 +209,11 @@ export function AppFrame({
           </div>
         </header>
 
-        <div className="relative px-3 pb-36 pt-3 sm:px-4 sm:pt-4">
+        <div className="relative mx-auto max-w-6xl px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-3 sm:px-6 sm:pt-5">
           {children}
         </div>
 
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-blue-200 bg-white px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2.5 shadow-[0_-14px_30px_rgba(30,64,175,0.18)]">
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-blue-200 bg-white px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2.5 shadow-[0_-6px_20px_rgba(30,64,175,0.08)]">
           <div className="grid w-full grid-cols-3 gap-2 sm:mx-auto sm:max-w-3xl">
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -223,11 +223,11 @@ export function AppFrame({
                   : pathname.startsWith(tab.href);
               const disabled = tab.href !== "/" && !reportsReady;
               const className = [
-                "flex h-14 flex-col items-center justify-center gap-1 border-2 text-xs font-bold shadow-sm transition sm:flex-row sm:gap-2 sm:text-sm",
+                "flex h-14 flex-col items-center justify-center gap-1 border text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:flex-row sm:gap-2 sm:text-sm",
                 disabled
                   ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
                   : active
-                    ? "border-blue-900 bg-blue-900 text-white shadow-[0_8px_18px_rgba(30,64,175,0.24)]"
+                    ? "border-blue-900 bg-blue-900 text-white"
                     : "border-blue-200 bg-blue-50 text-blue-900 hover:border-blue-400 hover:bg-white",
               ].join(" ");
 
@@ -251,6 +251,7 @@ export function AppFrame({
                   key={tab.href}
                   href={tab.href}
                   prefetch={false}
+                  aria-current={active ? "page" : undefined}
                   className={className}
                 >
                   <Icon className="h-5 w-5" />
