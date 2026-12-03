@@ -118,24 +118,27 @@ export function CircleButton({
   children,
   color = "red",
   bordered = true,
+  label,
 }: {
   onClick: () => void;
   children: ReactNode;
   color?: "blue" | "red";
   bordered?: boolean;
+  label?: string;
 }) {
   const colors = {
-    blue: "border-blue-900 text-blue-900 hover:bg-blue-50",
-    red: "border-red-900 text-red-900 hover:bg-red-50",
+    blue: "border-blue-200 text-blue-900 hover:bg-blue-50",
+    red: "border-red-200 text-red-800 hover:bg-red-50",
   };
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white transition active:scale-95 ${
+      aria-label={label}
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 active:scale-95 ${
         bordered
-          ? `border-[5px] shadow-md ${colors[color]}`
+          ? `border ${colors[color]}`
           : colors[color]
               .split(" ")
               .filter((c) => c.startsWith("text-") || c.startsWith("hover:"))
@@ -542,10 +545,10 @@ export function PredictionModelSwitch({
   locked?: boolean;
 }) {
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid min-w-0 grid-rows-[1fr_auto] gap-2">
       <div>
         <span className="text-sm font-bold text-slate-700">추정 방식</span>
-        <p className="text-xs font-bold text-slate-400">
+        <p className="break-keep text-xs font-medium leading-5 text-slate-600">
           {locked
             ? "중간·기말 예측은 쌍봉형 모델만 사용합니다."
             : PREDICTION_MODEL_OPTIONS.find((option) => option.value === value)
@@ -561,10 +564,11 @@ export function PredictionModelSwitch({
             <button
               key={option.value}
               type="button"
+              aria-pressed={active}
               disabled={locked}
               onClick={() => onChange(option.value)}
               className={[
-                "min-h-10 px-1.5 text-sm font-bold leading-tight tracking-normal transition",
+                "min-h-10 px-1.5 text-sm font-bold leading-tight transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600",
                 active
                   ? "bg-blue-900 text-white shadow-sm"
                   : locked
@@ -595,12 +599,12 @@ export function PredictionTargetSwitch({
   ];
 
   return (
-    <div className="grid min-w-0 gap-2 sm:col-span-1">
+    <div className="grid min-w-0 grid-rows-[1fr_auto] gap-2 sm:col-span-1">
       <div>
         <span className="text-sm font-bold text-slate-700">예측 대상</span>
-        <p className="text-xs font-bold text-slate-400">
+        <p className="break-keep text-xs font-medium leading-5 text-slate-600">
           {value === "semester"
-            ? "학기말 최종 등수와 긍급 예측"
+            ? "학기말 최종 등수와 등급 예측"
             : "중간 · 기말 각각에서의 등수 예측"}
         </p>
       </div>
@@ -613,9 +617,10 @@ export function PredictionTargetSwitch({
             <button
               key={option.value}
               type="button"
+              aria-pressed={active}
               onClick={() => onChange(option.value)}
               className={[
-                "min-h-10 px-2 text-sm font-bold transition",
+                "min-h-10 px-1.5 text-sm font-bold leading-tight transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600",
                 active
                   ? "bg-blue-900 text-white shadow-sm"
                   : "text-slate-500 hover:bg-blue-50 hover:text-blue-900",

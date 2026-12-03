@@ -450,7 +450,7 @@ export default function InputPage() {
 
   const tabButtonClass = (active: boolean) =>
     [
-      "flex min-h-[62px] w-full items-center gap-3 border px-4 py-3 text-left transition",
+      "flex min-h-[56px] w-full items-center gap-3 border px-3 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-4",
       active
         ? "border-blue-900 bg-blue-900 text-white"
         : "border-blue-200 bg-white text-slate-600 hover:bg-blue-50",
@@ -474,8 +474,8 @@ export default function InputPage() {
           />
 
           {!user && (
-            <CircleButton onClick={resetAllInput} color="red">
-              <X size={22} strokeWidth={2.5} />
+            <CircleButton onClick={resetAllInput} color="red" label="입력 초기화">
+              <X size={18} strokeWidth={2} aria-hidden="true" />
             </CircleButton>
           )}
         </div>
@@ -503,7 +503,7 @@ export default function InputPage() {
             <button
               type="button"
               onClick={signOutAccount}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-bold text-blue-900 transition hover:bg-blue-100"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-blue-100 bg-blue-50 px-3 text-sm font-bold text-blue-900 transition hover:bg-blue-100"
             >
               <LogOut className="h-3.5 w-3.5" />
               로그아웃
@@ -559,7 +559,7 @@ export default function InputPage() {
                     <span
                       className={[
                         "mt-0.5 block text-xs font-semibold",
-                        active ? "text-blue-100" : "text-slate-400",
+                        active ? "text-blue-100" : "text-slate-600",
                       ].join(" ")}
                     >
                       {tab.status}
@@ -600,17 +600,18 @@ export default function InputPage() {
             {/* Subject */}
             {activeTab === "subject" && (
               <section>
-                <div className="flex min-h-14 items-center justify-between gap-3 border-b border-blue-200 px-4 py-3">
+                <div className="flex min-h-14 items-center justify-between gap-3 border-b border-blue-200/80 px-3 py-2.5 sm:px-4">
                   <div className="min-w-0">
                     <h3 className="text-base font-bold text-slate-900">과목</h3>
 
-                    <p className="mt-0.5 truncate text-xs font-bold text-slate-400">
+                    <p className="mt-0.5 break-keep text-xs font-medium leading-5 text-slate-600">
                       {sectionStatus.subject}
                     </p>
                   </div>
 
                   <CircleButton
                     onClick={copyShareLink}
+                    label="공통 입력값 공유"
                     color="blue"
                     bordered={false}
                   >
@@ -622,7 +623,7 @@ export default function InputPage() {
                   </CircleButton>
                 </div>
 
-                <div className="p-4">
+                <div className="px-3 py-4 sm:px-4">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <PredictionTargetSwitch
                       value={input.predictionTarget}
@@ -639,7 +640,7 @@ export default function InputPage() {
                       locked={input.predictionTarget !== "semester"}
                     />
 
-                    <div className="flex w-full min-w-0 items-end gap-2">
+                    <div className="grid w-full min-w-0 items-end gap-3 min-[400px]:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
                       <SubjectSelect
                         id="subject-select"
                         className={
@@ -721,7 +722,7 @@ export default function InputPage() {
             {/* Prediction Scores */}
             {activeTab === "midterm" && (
               <section>
-                <div className="border-b border-blue-200 px-4 py-3">
+                <div className="border-b border-blue-200/80 px-3 py-2.5 sm:px-4">
                   <h3 className="text-base font-bold text-slate-900">
                     {`${getPredictionTargetLabel(input.predictionTarget)} 예측 점수`}
                   </h3>
@@ -779,7 +780,7 @@ export default function InputPage() {
             {/* Friend Samples */}
             {activeTab === "samples" && (
               <section>
-                <div className="border-b border-blue-200 px-4 py-3">
+                <div className="border-b border-blue-200/80 px-3 py-2.5 sm:px-4">
                   <h3 className="text-base font-bold text-slate-900">
                     {`${getPredictionTargetLabel(input.predictionTarget)} 친구 표본`}
                   </h3>
